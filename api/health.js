@@ -39,7 +39,8 @@ async function checkDatabase() {
         to_regclass('public.player_profiles') is not null as players_ready,
         to_regclass('public.watchlists') is not null as watchlists_ready,
         to_regclass('public.scouting_notes') is not null as notes_ready,
-        to_regclass('public.scouting_reports') is not null as reports_ready
+        to_regclass('public.scouting_reports') is not null as reports_ready,
+        to_regclass('public.media_assets') is not null as media_ready
     `, 'Database schema');
     const requiredTables = {
       app_users: Boolean(schema?.users_ready), workspaces: Boolean(schema?.workspaces_ready),
@@ -47,6 +48,7 @@ async function checkDatabase() {
       app_sessions_active_workspace: Boolean(schema?.active_workspace_ready),
       player_profiles: Boolean(schema?.players_ready), watchlists: Boolean(schema?.watchlists_ready),
       scouting_notes: Boolean(schema?.notes_ready), scouting_reports: Boolean(schema?.reports_ready),
+      media_assets: Boolean(schema?.media_ready),
     };
     return { provider: 'Neon Postgres', configured: true, healthy: true, schemaReady: Object.values(requiredTables).every(Boolean), requiredTables };
   } catch (error) {
