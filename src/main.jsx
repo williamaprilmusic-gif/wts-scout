@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Activity, ArrowUpRight, Bookmark, Building2, CheckCircle2, ChevronDown, ChevronRight, FileText, GraduationCap, LayoutDashboard, LogIn, LogOut, Menu, Plus, Radar, Search, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
 import './styles.css';
-import { createPlayer, createScoutingNote, generateScoutingReport, getSession, loadNotes, loadPlayers, loadWatchlist, saveReport, signIn, signOut, signUp, wtsConfigured, subscribeToAuth, toggleWatchlist } from './wts-api.js';
+import { createPlayer, createScoutingNote, generateScoutingReport, getSession, loadNotes, loadPlayers, loadWatchlist, saveReport, signIn, signOut, signUp, wtsConfigured, subscribeToAuth, toggleWatchlist, loadWorkspaces, switchWorkspace } from './wts-api.js';
 
 const nav = [
   { key: 'dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -19,6 +19,7 @@ function initials(name = '') { return name.split(' ').map(x => x[0]).join('').sl
 
 function App() {
   const [session, setSession] = useState(null);
+  const [workspaces, setWorkspaces] = useState([]);
   const [ready, setReady] = useState(!wtsConfigured);
   const [page, setPage] = useState('dashboard');
   const [players, setPlayers] = useState([]);
@@ -43,6 +44,10 @@ function App() {
     return subscribeToAuth(s => setSession(s));
   }, []);
   useEffect(() => {
+    if (!session?.user?.id || !wtsConfigured) { setWorkspaces([]); return; }
+    loadWorkspaces().then(setWorkspaces).catch(error => showToast(error.message || 'Could not load workspaces.'));
+  }, [session?.user?.id, session?.workspace?.id]);
+  useEffect(() => {
     if (!session?.user?.id || !wtsConfigured) return;
     Promise.all([loadPlayers(), loadWatchlist(session.user.id)])
       .then(([rows, ids]) => { setPlayers(rows); setWatchlist(ids); })
@@ -50,6 +55,14 @@ function App() {
   }, [session]);
 
   function showToast(message) { setToast(message); window.setTimeout(() => setToast(''), 3500); }
+  async function handleWorkspaceChange(event) {
+    const workspaceId = event.target.value;
+    if (!workspaceId || workspaceId === session?.workspace?.id) return;
+    setBusy(true);
+    try { await switchWorkspace(workspaceId); showToast('Workspace switched.'); }
+    catch (error) { showToast(error.message || 'Could not switch workspace.'); }
+    finally { setBusy(false); }
+  }
   async function handleAuth(values) {
     setBusy(true);
     try {
@@ -79,7 +92,7 @@ function App() {
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
     <aside className={mobileOpen ? 'sidebar mobile-open' : 'sidebar'}>
       <div className="brand"><div className="brand-mark">WTS</div><div><div className="brand-name">WTS Scout</div><div className="brand-sub">Talent intelligence</div></div><button className="icon-btn mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
-      <div className="workspace"><div className="workspace-dot"/><div><div className="workspace-label">SCOUT WORKSPACE</div><div className="workspace-name">{session?.user?.user_metadata?.full_name || 'William April'}</div></div><ChevronDown size={15}/></div>
+      <div className="workspace"><div className="workspace-dot"/><div className="workspace-switcher"><div className="workspace-label">ACTIVE WORKSPACE</div><select aria-label="Active workspace" className="workspace-select" value={session?.workspace?.id || ''} onChange={handleWorkspaceChange} disabled={busy || workspaces.length < 2}><option value={session?.workspace?.id || ''}>{session?.workspace?.name || 'Scout Workspace'}</option>{workspaces.filter(item => item.id !== session?.workspace?.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div><ChevronDown size={15}/></div>
       <nav className="nav">{nav.map(item => { const Icon = item.icon; return <button key={item.key} className={page === item.key ? 'nav-item active' : 'nav-item'} onClick={() => navigate(item.key)}><Icon size={18}/><span>{item.label}</span>{item.key === 'shortlist' && <span className="nav-count">{watchlist.length}</span>}</button>; })}</nav>
       <div className="sidebar-footer"><div className="footer-row"><ShieldCheck size={16}/><span>{wtsConfigured ? 'Secure workspace' : 'Demo workspace'}</span></div><div className="profile-mini"><div className="avatar avatar-w">{initials(session?.user?.user_metadata?.full_name || 'William April')}</div><div><div className="profile-name">{session?.user?.user_metadata?.full_name || 'William April'}</div><div className="profile-role">Scout workspace</div></div><ChevronRight size={15}/></div>{wtsConfigured && <button className="logout-btn" onClick={() => signOut()}><LogOut size={14}/> Sign out</button>}</div>
     </aside>
