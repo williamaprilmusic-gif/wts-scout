@@ -33,10 +33,10 @@ const DEFAULT_MODEL = 'google/gemini-2.5-flash-lite';
 const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 
 function gatewayUrl() {
-  const neonBase = process.env.NEON_AI_GATEWAY_BASE_URL?.replace(/\\/+$/, '');
+  let neonBase = process.env.NEON_AI_GATEWAY_BASE_URL || '';
+  while (neonBase.endsWith('/')) neonBase = neonBase.slice(0, -1);
   return neonBase ? `${neonBase}/v1/chat/completions` : VERCEL_GATEWAY_URL;
 }
-
 function gatewayToken() {
   return process.env.NEON_AI_GATEWAY_TOKEN || process.env.AI_GATEWAY_API_KEY || '';
 }
