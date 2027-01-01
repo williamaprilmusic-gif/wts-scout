@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Activity, ArrowUpRight, Bookmark, Building2, CheckCircle2, ChevronDown, ChevronRight, FileText, GraduationCap, LayoutDashboard, LogIn, LogOut, Menu, Plus, Radar, Search, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
 import './styles.css';
-import { createPlayer, createScoutingNote, generateScoutingReport, getSession, loadNotes, loadPlayers, loadWatchlist, saveReport, signIn, signOut, signUp, wtsConfigured, subscribeToAuth, toggleWatchlist, loadWorkspaces, switchWorkspace } from './wts-api.js';
+import { createPlayer, createScoutingNote, generateScoutingReport, getSession, loadNotes, loadPlayers, loadWatchlist, saveReport, signIn, signOut, signUp, requestAdminRecovery, completeAdminRecovery, wtsConfigured, subscribeToAuth, toggleWatchlist, loadWorkspaces, switchWorkspace } from './wts-api.js';
 
 const nav = [
   { key: 'dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -66,9 +66,30 @@ function App() {
   async function handleAuth(values) {
     setBusy(true);
     try {
-      if (authMode === 'signin') { const { error } = await signIn(values.email, values.password); if (error) throw error; }
-      else { const { error, data } = await signUp(values.email, values.password, values.name, values.role); if (error) throw error; if (!data?.session) showToast('Account created. Check your email to confirm the account, then sign in.'); else setModal(null); }
-    } catch (error) { showToast(error.message || 'Authentication failed.'); } finally { setBusy(false); }
+      if (authMode === 'signin') {
+        const { error } = await signIn(values.email, values.password);
+        if (error) throw error;
+      } else if (authMode === 'recover') {
+        if (values.recoveryStage === 'request') {
+          const { error } = await requestAdminRecovery(values.email);
+          if (error) throw error;
+          showToast('If this is the authorised administrator address, a verification code has been sent.');
+          return { recoverySent: true };
+        }
+        const { error } = await completeAdminRecovery(values.email, values.code, values.password, values.name);
+        if (error) throw error;
+        showToast('Administrator access recovered. You are signed in.');
+      } else {
+        const { error, data } = await signUp(values.email, values.password, values.name, values.role);
+        if (error) throw error;
+        if (!data?.session) showToast('Account created. Check your email to confirm the account, then sign in.');
+        else setModal(null);
+      }
+      return { done: true };
+    } catch (error) {
+      showToast(error.message || 'Authentication failed.');
+      return null;
+    } finally { setBusy(false); }
   }
   async function handleAddPlayer(form) {
     setBusy(true);
@@ -115,8 +136,42 @@ function App() {
   </div>;
 }
 
-function AuthScreen({ mode, setMode, onSubmit, busy }) { return <div className="auth-shell"><div className="auth-card"><div className="auth-brand"><div className="brand-mark">WTS</div><div><strong>WTS Scout</strong><span>Talent intelligence platform</span></div></div><div className="eyebrow"><span className="eyebrow-dot"/> SCOUT ACCESS</div><h1>{mode === 'signin' ? 'Welcome back.' : 'Build your scouting identity.'}</h1><p>{mode === 'signin' ? 'Sign in to your scouting workspace.' : 'Create a player, scout, club or academy account.'}</p><AuthForm mode={mode} onSubmit={onSubmit} busy={busy}/><div className="auth-switch">{mode === 'signin' ? 'New to WTS Scout?' : 'Already have an account?'} <button onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}>{mode === 'signin' ? 'Create account' : 'Sign in'}</button></div></div></div>; }
-function AuthForm({ mode, onSubmit, busy }) { const [form, setForm] = useState({ name: '', email: '', password: '', role: 'scout' }); return <form className="form-stack" onSubmit={e => { e.preventDefault(); onSubmit(form); }}>{mode === 'signup' && <><label>Full name<input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Your name"/></label><label>Account type<select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}><option value="scout">Scout</option><option value="player">Player</option><option value="club">Club</option><option value="academy">Academy</option></select></label></>}<label>Email<input required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="you@example.com"/></label><label>Password<input required minLength={8} type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="Minimum 8 characters"/></label><button className="btn btn-primary full" disabled={busy}><LogIn size={16}/>{busy ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button></form>; }
+function AuthScreen({ mode, setMode, onSubmit, busy }) {
+  const title = mode === 'signin' ? 'Welcome back.' : mode === 'signup' ? 'Build your scouting identity.' : 'Recover administrator access.';
+  const description = mode === 'signin' ? 'Sign in to your scouting workspace.' : mode === 'signup' ? 'Create a player, scout, club or academy account.' : 'Verify the administrator email address and set a new password.';
+  return <div className="auth-shell"><div className="auth-card">
+    <div className="auth-brand"><div className="brand-mark">WTS</div><div><strong>WTS Scout</strong><span>Talent intelligence platform</span></div></div>
+    <div className="eyebrow"><span className="eyebrow-dot"/> SCOUT ACCESS</div>
+    <h1>{title}</h1><p>{description}</p>
+    <AuthForm key={mode} mode={mode} onSubmit={onSubmit} busy={busy}/>
+    <div className="auth-switch">
+      {mode === 'signin' ? <>New to WTS Scout? <button type="button" onClick={() => setMode('signup')}>Create account</button><span> · </span><button type="button" onClick={() => setMode('recover')}>Forgot password / admin access?</button></> :
+       <><button type="button" onClick={() => setMode('signin')}>Back to sign in</button>{mode === 'signup' ? <> · Already have an account? <button type="button" onClick={() => setMode('signin')}>Sign in</button></> : null}</>}
+    </div>
+  </div></div>;
+}
+function AuthForm({ mode, onSubmit, busy }) {
+  const [form, setForm] = useState({ name: '', email: '', password: '', code: '', role: 'scout' });
+  const [recoverySent, setRecoverySent] = useState(false);
+  const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
+  async function submit(event) {
+    event.preventDefault();
+    const result = await onSubmit({ ...form, recoveryStage: recoverySent ? 'complete' : 'request' });
+    if (mode === 'recover' && result?.recoverySent) setRecoverySent(true);
+  }
+  return <form className="form-stack" onSubmit={submit}>
+    {mode === 'signup' && <><label>Full name<input required value={form.name} onChange={e => update('name', e.target.value)} placeholder="Your name"/></label><label>Account type<select value={form.role} onChange={e => update('role', e.target.value)}><option value="scout">Scout</option><option value="player">Player</option><option value="club">Club</option><option value="academy">Academy</option></select></label></>}
+    <label>Email<input required type="email" autoComplete="email" value={form.email} onChange={e => update('email', e.target.value)} placeholder="you@example.com"/></label>
+    {mode === 'recover' && recoverySent && <>
+      <label>Six-digit verification code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.code} onChange={e => update('code', e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000"/></label>
+      <label>New password<input required minLength={8} maxLength={128} autoComplete="new-password" type="password" value={form.password} onChange={e => update('password', e.target.value)} placeholder="At least 8 characters"/></label>
+      <label>Full name (optional)<input value={form.name} onChange={e => update('name', e.target.value)} placeholder="Administrator name"/></label>
+    </>}
+    {mode !== 'recover' && <label>Password<input required minLength={8} maxLength={128} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} type="password" value={form.password} onChange={e => update('password', e.target.value)} placeholder="Minimum 8 characters"/></label>}
+    <button className="btn btn-primary full" disabled={busy}><LogIn size={16}/>{busy ? 'Working…' : mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : recoverySent ? 'Verify code and recover access' : 'Send verification code'}</button>
+    {mode === 'recover' && recoverySent && <button type="button" className="text-btn" disabled={busy} onClick={async () => { const result = await onSubmit({ ...form, recoveryStage: 'request' }); if (result?.recoverySent) setRecoverySent(true); }}>Resend code</button>}
+  </form>;
+}
 
 function Dashboard({ players, watchlist, navigate, onSelect, onShortlist }) { return <section className="content"><div className="hero"><div><div className="eyebrow"><span className="eyebrow-dot"/> SCOUT INTELLIGENCE</div><h1>Find the next player<br/><span>before everyone else.</span></h1><p>Move from discovery to evidence. Search your talent network, build shortlists, record live observations and generate structured recruitment reports.</p><div className="hero-actions"><button className="btn btn-primary" onClick={() => navigate('discover')}><Radar size={17}/> Discover talent</button><button className="btn btn-secondary" onClick={() => navigate('crm')}><Activity size={17}/> Open CRM</button></div></div><div className="hero-visual"><div className="pitch-card"><div className="pitch-label">SCOUTING VIEW</div><div className="pitch-lines"/><div className="pitch-player p1">10</div><div className="pitch-player p2">8</div><div className="pitch-player p3">7</div><div className="pitch-player p4">11</div><div className="pitch-marker">EVIDENCE FIRST</div></div></div></div><div className="metric-grid"><Metric icon={Users} label="Players in network" value={players.length.toString()} delta="Live profile database"/><Metric icon={Bookmark} label="Shortlisted" value={watchlist.length.toString()} delta="Your active watchlist"/></div><div className="section-head"><div><div className="eyebrow">MATCHED TALENT</div><h2>Players to watch</h2></div><button className="text-btn" onClick={() => navigate('discover')}>View all <ArrowUpRight size={15}/></button></div><div className="player-grid">{players.slice(0, 4).map(player => <PlayerCard key={player.id} player={player} onSelect={onSelect} shortlisted={watchlist.includes(player.id)} onShortlist={() => onShortlist(player)}/>)}</div><div className="dashboard-bottom"><div className="intel-card"><div className="card-kicker"><Sparkles size={15}/> WTS MATCH ENGINE</div><h3>Turn a recruitment idea into a structured search.</h3><p>Describe the player you need in plain language, then review matching evidence rather than relying on a black-box conclusion.</p><button className="btn btn-dark" onClick={() => navigate('discover')}>Build recruitment brief <ChevronRight size={16}/></button></div><div className="activity-card"><div className="section-head small"><div><div className="eyebrow">WORKSPACE STATUS</div><h3>Scouting operations</h3></div><Zap size={17}/></div><StatusRow title="Discovery database" value="Online"/><StatusRow title="Player profiles" value={`${players.length} loaded`}/><StatusRow title="Shortlist workflow" value={`${watchlist.length} active`}/></div></div></section>; }
 function Discover({ players, query, setQuery, position, setPosition, onSelect, watchlist, onShortlist, openBrief }) { return <section className="content"><div className="page-heading"><div><div className="eyebrow">RECRUITMENT SEARCH</div><h1>Discover talent</h1><p>Search by football profile, geography and club context.</p></div><button className="btn btn-primary" onClick={openBrief}><Sparkles size={16}/> New recruitment brief</button></div><div className="filter-panel"><div className="filter-search"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, club, country, city…"/></div><select value={position} onChange={e => setPosition(e.target.value)}><option>All positions</option><option>GK</option><option>CB</option><option>LB</option><option>RB</option><option>CDM</option><option>CM</option><option>CAM</option><option>LW</option><option>RW</option><option>ST</option></select><div className="result-count"><strong>{players.length}</strong><span>matches</span></div></div><div className="result-bar"><span>Sorted by <strong>profile fit</strong></span><span><ShieldCheck size={14}/> Workspace profiles</span></div><div className="discover-layout"><div className="results-list">{players.map(player => <SearchResult key={player.id} player={player} shortlisted={watchlist.includes(player.id)} onSelect={onSelect} onShortlist={() => onShortlist(player)}/>)}</div><aside className="brief-card"><div className="card-kicker"><Sparkles size={15}/> ACTIVE BRIEF</div><h3>Creative U19 attacker</h3><p>Right-footed attacking player with chance creation, game understanding and current competitive minutes.</p><div className="brief-tags"><span>U19</span><span>Attacking</span><span>Africa</span></div><div className="brief-line"><span>Profiles visible</span><strong>{players.length}</strong></div><button className="btn btn-secondary full" onClick={openBrief}>Edit brief</button></aside></div></section>; }
