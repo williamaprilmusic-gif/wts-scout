@@ -37,4 +37,15 @@ assert.match(workspaceRoute, /update app_sessions/, 'workspace switching must up
 const authApi = await readFile(new URL('../api/auth.js', import.meta.url), 'utf8');
 assert.equal((authApi.match(/createSession\(user\.id, workspace\.id\)/g) || []).length, 2, 'signup and signin must bind sessions to their workspace');
 
-console.log('WTS Scout auth and workspace isolation checks passed.');
+const recoverySource = await readFile(new URL('../api/auth.js', import.meta.url), 'utf8');
+assert.match(recoverySource, /process\\.env\\.WTS_Resend_API/, 'administrator recovery must use the configured WTS Resend key');
+assert.match(recoverySource, /wts_admin_recovery/, 'recovery codes must be stored server-side');
+assert.match(recoverySource, /expires_at > now\\(\\)/, 'recovery codes must expire');
+assert.match(recoverySource, /attempts < 5/, 'recovery codes must have a bounded attempt count');
+assert.match(recoverySource, /publicRoles = new Set\\(\\['scout', 'player', 'club', 'academy'\\]\\)/, 'public signup must never grant admin');
+assert.match(recoverySource, /consumed_at = now\\(\\)/, 'recovery codes must be one-time use');
+assert.match(recoverySource, /role = 'admin'/, 'only verified recovery may promote the allowlisted account');
+const clientSource = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8');
+assert.match(clientSource, /Forgot password \\/ admin access\\?/i, 'sign-in must expose administrator recovery');
+assert.match(clientSource, /Verify code and recover access/, 'recovery UI must submit the one-time code');
+console.log('WTS Scout auth, workspace isolation and administrator recovery checks passed.');
