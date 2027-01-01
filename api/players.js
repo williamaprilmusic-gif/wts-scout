@@ -33,6 +33,7 @@ export default async function handler(request, response) {
     if (request.method === 'POST') {
       if (!canWrite) return json({ error: 'You do not have permission to create player profiles.' }, 403);
       const body = await bodyOf(request);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'A valid JSON object is required.' }, 400);
       const p = body.player || body;
       if (!p || typeof p !== 'object' || Array.isArray(p)) return json({ error: 'Invalid player payload.' }, 400);
       if (typeof p.full_name !== 'string' || p.full_name.trim().length < 2 || p.full_name.trim().length > 160) {
