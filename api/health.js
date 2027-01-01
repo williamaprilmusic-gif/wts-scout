@@ -35,6 +35,7 @@ async function checkDatabase() {
         to_regclass('public.workspaces') is not null as workspaces_ready,
         to_regclass('public.workspace_members') is not null as memberships_ready,
         to_regclass('public.app_sessions') is not null as sessions_ready,
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'app_sessions' and column_name = 'active_workspace_id') as active_workspace_ready,
         to_regclass('public.player_profiles') is not null as players_ready,
         to_regclass('public.watchlists') is not null as watchlists_ready,
         to_regclass('public.scouting_notes') is not null as notes_ready,
@@ -43,6 +44,7 @@ async function checkDatabase() {
     const requiredTables = {
       app_users: Boolean(schema?.users_ready), workspaces: Boolean(schema?.workspaces_ready),
       workspace_members: Boolean(schema?.memberships_ready), app_sessions: Boolean(schema?.sessions_ready),
+      app_sessions_active_workspace: Boolean(schema?.active_workspace_ready),
       player_profiles: Boolean(schema?.players_ready), watchlists: Boolean(schema?.watchlists_ready),
       scouting_notes: Boolean(schema?.notes_ready), scouting_reports: Boolean(schema?.reports_ready),
     };
