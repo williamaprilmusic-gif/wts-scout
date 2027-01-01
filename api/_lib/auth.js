@@ -64,17 +64,18 @@ function parseCookies(request) {
 }
 
 export function assertSameOrigin(request) {
+  const header = (name) => request.headers?.get?.(name) ?? request.headers?.[name.toLowerCase()] ?? request.headers?.[name];
   const method = String(request.method || 'GET').toUpperCase();
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return;
-  if (request.headers?.get?.('sec-fetch-site') === 'cross-site') {
+  if (header('sec-fetch-site') === 'cross-site') {
     throw Object.assign(new Error('Cross-site request rejected.'), { status: 403 });
   }
-  const origin = request.headers?.get?.('origin');
+  const origin = header('origin');
   if (!origin) return;
   let requestOrigin;
   try {
-    const host = request.headers?.get?.('x-forwarded-host') || request.headers?.get?.('host') || request.headers?.host;
-    const forwardedProto = request.headers?.get?.('x-forwarded-proto') || request.headers?.['x-forwarded-proto'];
+    const host = header('x-forwarded-host') || header('host');
+    const forwardedProto = header('x-forwarded-proto');
     const protocol = String(forwardedProto || (process.env.VERCEL ? 'https' : 'http')).split(',')[0].trim();
     if (!host) throw new Error('Missing request host.');
     requestOrigin = new URL(request.url, `${protocol}://${host}`).origin;
