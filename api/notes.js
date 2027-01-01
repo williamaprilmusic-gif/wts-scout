@@ -55,4 +55,5 @@ export default async function handler(request, response) {
     const result = serverError(error);
     if (response?.status) return response.status(500).json({ error: 'Internal server error.' });
     return result;
-  }}
+  }
+}
