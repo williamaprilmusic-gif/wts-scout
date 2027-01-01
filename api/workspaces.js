@@ -55,8 +55,12 @@ export default async function handler(request, response) {
     const payload = { workspace: { id: membership.id, name: membership.name, role: membership.role } };
     return response?.status ? response.status(200).json(payload) : json(payload);
   } catch (error) {
+    const status = Number.isInteger(error?.status) ? error.status : 500;
+    if (status < 500) {
+      const payload = { error: status === 401 ? 'Authentication required.' : (error.message || 'Request rejected.') };
+      return response?.status ? response.status(status).json(payload) : json(payload, status);
+    }
     const result = serverError(error);
-    if (response?.status) return response.status(error?.status || 500).json(await result.json());
+    if (response?.status) return response.status(500).json({ error: 'Internal server error.' });
     return result;
-  }
-}
+  }}
