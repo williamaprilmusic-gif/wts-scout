@@ -1,7 +1,7 @@
 import { del, get } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
 import { randomUUID } from 'node:crypto';
-import { db, json, methodNotAllowed, serverError } from './_lib/db.js';
+import { db, json, methodNotAllowed } from './_lib/db.js';
 import { requireAuth, assertSameOrigin } from './_lib/auth.js';
 
 const ALLOWED_TYPES = [
@@ -76,6 +76,7 @@ async function handleBlobRequest(request, response) {
         playerId,
         uploadedBy: auth.user.id,
         category,
+        filename: safeName(payload.filename),
         description: typeof payload.description === 'string' ? payload.description.slice(0, 500) : '',
       });
 
@@ -95,13 +96,18 @@ async function handleBlobRequest(request, response) {
       if (!blob.pathname.startsWith(expectedPrefix) || blob.pathname.includes('..')) {
         throw new Error('Uploaded file path failed workspace validation.');
       }
+      const actualCategory = String(blob.contentType || '').startsWith('image/') ? 'image' : String(blob.contentType || '').startsWith('video/') ? 'video' : 'document';
+      if (actualCategory !== payload.category || !ALLOWED_TYPES.includes(blob.contentType)) {
+        await del(blob.pathname);
+        throw new Error('Uploaded file type does not match the selected media category.');
+      }
       const sql = db();
       await sql`
         insert into media_assets
           (workspace_id, player_id, uploaded_by, category, pathname, blob_url, filename, content_type, size_bytes, description)
         values
           (${payload.workspaceId}, ${payload.playerId || null}::uuid, ${payload.uploadedBy}::uuid,
-           ${payload.category}, ${blob.pathname}, ${blob.url}, ${safeName(blob.pathname.split('/').pop())},
+           ${payload.category}, ${blob.pathname}, ${blob.url}, ${safeName(payload.filename || blob.pathname.split('/').pop())},
            ${blob.contentType || 'application/octet-stream'}, ${Number(blob.size) || 0}, ${payload.description || ''})
         on conflict (pathname) do nothing
       `;
