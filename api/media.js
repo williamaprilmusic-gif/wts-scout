@@ -24,8 +24,9 @@ async function bodyOf(request) {
 
 export default async function handler(request, response) {
   try {
-    const auth = await requireAuth(request, { workspaceRoles: ['owner', 'scout', 'analyst'] });
+    const auth = await requireAuth(request);
     const workspaceId = auth.workspace.id;
+    const canWrite = ['owner', 'scout', 'analyst'].includes(auth.workspace.role);
     const sql = db();
 
     if (request.method === 'GET') {
@@ -53,6 +54,7 @@ export default async function handler(request, response) {
     }
 
     if (request.method === 'POST') {
+      if (!canWrite) return json({ error: 'You do not have permission to upload player photos.' }, 403);
       assertSameOrigin(request);
       const body = await bodyOf(request);
       const playerId = body?.playerId;
@@ -80,6 +82,7 @@ export default async function handler(request, response) {
     }
 
     if (request.method === 'DELETE') {
+      if (!canWrite) return json({ error: 'You do not have permission to remove player photos.' }, 403);
       assertSameOrigin(request);
       const body = await bodyOf(request);
       const playerId = body?.playerId;
