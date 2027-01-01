@@ -30,6 +30,7 @@ export default async function handler(request, response) {
         return json({ error: 'You do not have permission to create scouting notes.' }, 403);
       }
       const body = await bodyOf(request);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'A valid JSON object is required.' }, 400);
       const playerId = body.playerId || body.player_id;
       if (!playerId || !/^[0-9a-fA-F-]{36}$/.test(playerId) || typeof body.note !== 'string' || !body.note.trim()) return json({ error: 'A valid playerId and note are required.' }, 400);
       if (body.note.length > 10000) return json({ error: 'Scout note is too long.' }, 400);
