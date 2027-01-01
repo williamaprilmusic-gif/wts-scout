@@ -53,7 +53,7 @@ export default function MediaLibrary({ players, workspaceId, onToast }) {
         await upload(path, file, {
           access: 'private',
           handleUploadUrl: '/api/media',
-          clientPayload: JSON.stringify({ playerId: playerId || null, category: mediaCategory, description }),
+          clientPayload: JSON.stringify({ playerId: playerId || null, category: mediaCategory, description, filename: file.name }),
           onUploadProgress: ({ percentage }) => setProgress(current => ({ ...current, [file.name]: Math.round(percentage) })),
         });
       }
