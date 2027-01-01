@@ -72,13 +72,13 @@ export default async function handler(request, response) {
 
   const aiStatus = getScoutingProviderStatus();
   const ai = {
-    provider: 'Vercel AI Gateway', model: aiStatus.model, configured: aiStatus.configured, healthy: aiStatus.configured,
+    provider: aiStatus.provider === 'neon-ai-gateway' ? 'Neon AI Gateway' : 'Vercel AI Gateway', model: aiStatus.model, configured: aiStatus.configured, healthy: aiStatus.configured,
     auth: aiStatus.auth,
   };
   const healthy = database.configured && database.healthy && database.schemaReady && blob.healthy && ai.healthy;
   return sendJson(response, {
     ok: healthy,
-    architecture: 'GitHub → Vercel → Neon Postgres → Vercel Blob → Vercel AI Gateway',
+    architecture: 'GitHub → Vercel → Neon Postgres → Vercel Blob → Neon AI Gateway',
     services: { database, blob, ai }, version: '0.6.0', timestamp: new Date().toISOString(),
   }, healthy ? 200 : 503);
 }
