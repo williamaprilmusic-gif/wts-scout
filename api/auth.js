@@ -1,3 +1,4 @@
+import { createHash, randomInt } from 'node:crypto';
 import { db, json, methodNotAllowed, serverError } from './_lib/db.js';
 import { authErrorStatus, clearSessionCookie, createSession, destroySession, hashPassword, normalizeEmail, requireAuth, sessionCookie, verifyPassword, assertSameOrigin } from './_lib/auth.js';
 
@@ -6,6 +7,131 @@ const publicRoles = new Set(['scout', 'player', 'club', 'academy']);
 async function bodyOf(request) {
   if (request.body && typeof request.body === 'object') return request.body;
   return request.json();
+}
+
+function digest(value) {
+  return createHash('sha256').update(String(value)).digest('hex');
+}
+
+async function ensureRecoveryTable(sql) {
+  await sql`create table if not exists wts_admin_recovery (
+    email text primary key,
+    code_hash text not null,
+    expires_at timestamptz not null,
+    created_at timestamptz not null default now(),
+    attempts integer not null default 0,
+    consumed_at timestamptz
+  )`;
+}
+
+async function sendAdminCode(email, code) {
+  const apiKey = process.env.WTS_Resend_API || process.env.RESEND_API_KEY;
+  if (!apiKey) throw Object.assign(new Error('Email delivery is not configured. Add the Resend API key in Vercel.'), { status: 503 });
+  const from = process.env.WTS_RESEND_FROM || 'WTS Scout <onboarding@resend.dev>';
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject: 'Your WTS Scout administrator verification code',
+      text: `Your WTS Scout verification code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#17231c"><h2>WTS Scout administrator verification</h2><p>Use this one-time code to recover administrator access:</p><p style="font-size:30px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    console.error('Resend delivery failed:', response.status, detail.slice(0, 500));
+    throw Object.assign(new Error('Could not send the verification email. Check the Resend sender configuration.'), { status: 502 });
+  }
+}
+
+async function requestAdminRecovery(sql, email) {
+  const adminEmail = normalizeEmail(process.env.WTS_ADMIN_EMAIL || '');
+  if (email !== adminEmail) return { message: 'If the address is authorised, a verification code will be sent.' };
+  await ensureRecoveryTable(sql);
+  const [recent] = await sql`select created_at from wts_admin_recovery where email = ${email} limit 1`;
+  if (recent && Date.now() - new Date(recent.created_at).getTime() < 60_000) {
+    return { message: 'If the address is authorised, a verification code will be sent.' };
+  }
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  await sendAdminCode(email, code);
+  await sql`
+    insert into wts_admin_recovery (email, code_hash, expires_at, created_at, attempts, consumed_at)
+    values (${email}, ${digest(code)}, now() + interval '10 minutes', now(), 0, null)
+    on conflict (email) do update set
+      code_hash = excluded.code_hash,
+      expires_at = excluded.expires_at,
+      created_at = excluded.created_at,
+      attempts = 0,
+      consumed_at = null
+  `;
+  return { message: 'If the address is authorised, a verification code will be sent.' };
+}
+
+async function completeAdminRecovery(sql, email, code, password, name) {
+  const adminEmail = normalizeEmail(process.env.WTS_ADMIN_EMAIL || '');
+  if (email !== adminEmail) return send(null, 400, { error: 'The verification code is invalid or expired.' });
+  const [row] = await sql`
+    select code_hash, expires_at, attempts, consumed_at
+    from wts_admin_recovery where email = ${email} limit 1
+  `;
+  if (!row || row.consumed_at || new Date(row.expires_at).getTime() <= Date.now() || row.attempts >= 5) {
+    return { error: 'The verification code is invalid or expired.', status: 400 };
+  }
+  if (digest(code) !== row.code_hash) {
+    await sql`update wts_admin_recovery set attempts = attempts + 1 where email = ${email}`;
+    return { error: 'The verification code is invalid or expired.', status: 400 };
+  }
+  const [consumed] = await sql`
+    update wts_admin_recovery set consumed_at = now()
+    where email = ${email} and code_hash = ${digest(code)}
+      and consumed_at is null and expires_at > now() and attempts < 5
+    returning email
+  `;
+  if (!consumed) return { error: 'The verification code is invalid or expired.', status: 400 };
+
+  const passwordHash = await hashPassword(password);
+  const fullName = typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 120 ? name.trim() : 'WTS Scout Administrator';
+  let [user] = await sql`select id, email, full_name from app_users where lower(email) = ${email} limit 1`;
+  if (user) {
+    [user] = await sql`
+      update app_users set role = 'admin', password_hash = ${passwordHash}, updated_at = now()
+      where id = ${user.id}::uuid returning id, email, full_name
+    `;
+  } else {
+    [user] = await sql`
+      insert into app_users (email, full_name, role, password_hash)
+      values (${email}, ${fullName}, 'admin', ${passwordHash})
+      returning id, email, full_name
+    `;
+  }
+  let [workspace] = await sql`
+    select w.id, w.name from workspace_members wm
+    join workspaces w on w.id = wm.workspace_id
+    where wm.user_id = ${user.id}::uuid
+    order by wm.created_at asc limit 1
+  `;
+  if (!workspace) {
+    [workspace] = await sql`
+      insert into workspaces (name, owner_user_id)
+      values ('WTS Scout Administrator Workspace', ${user.id}::uuid)
+      returning id, name
+    `;
+    await sql`insert into workspace_members (workspace_id, user_id, role)
+      values (${workspace.id}, ${user.id}::uuid, 'owner') on conflict do nothing`;
+  } else {
+    await sql`update workspace_members set role = 'owner'
+      where workspace_id = ${workspace.id} and user_id = ${user.id}::uuid`;
+    await sql`update workspaces set owner_user_id = ${user.id}::uuid
+      where id = ${workspace.id}`;
+  }
+  await sql`delete from app_sessions where user_id = ${user.id}::uuid`;
+  const token = await createSession(user.id, workspace.id);
+  return { session: {
+    user: { id: user.id, email: user.email, full_name: user.full_name, role: 'admin' },
+    workspace: { id: workspace.id, name: workspace.name, role: 'owner' },
+  }, cookie: sessionCookie(token) };
 }
 
 function send(response, status, payload, cookie) {
@@ -37,6 +163,21 @@ export default async function handler(request, response) {
     const body = await bodyOf(request);
     const action = String(body?.action || '').toLowerCase();
     const sql = db();
+
+    if (action === 'admin-recovery-request') {
+      const email = normalizeEmail(body.email);
+      const result = await requestAdminRecovery(sql, email);
+      return send(response, 200, result);
+    }
+
+    if (action === 'admin-recovery-complete') {
+      const email = normalizeEmail(body.email);
+      if (typeof body.code !== 'string' || !/^\\d{6}$/.test(body.code)) return send(response, 400, { error: 'Enter the six-digit verification code.' });
+      if (typeof body.password !== 'string') return send(response, 400, { error: 'Password must be between 8 and 128 characters.' });
+      const result = await completeAdminRecovery(sql, email, body.code, body.password, body.name);
+      if (result.error) return send(response, result.status, { error: result.error });
+      return send(response, 200, { session: result.session }, result.cookie);
+    }
 
     if (action === 'signup') {
       const email = normalizeEmail(body.email);
@@ -108,7 +249,7 @@ export default async function handler(request, response) {
       return send(response, 200, { ok: true }, clearSessionCookie());
     }
 
-    return send(response, 400, { error: 'Supported actions are signup, signin and signout.' });
+    return send(response, 400, { error: 'Supported actions are signup, signin, signout and administrator recovery.' });
   } catch (error) {
     const status = authErrorStatus(error);
     if (status >= 400 && status < 600 && status !== 500) return send(response, status, { error: error instanceof Error ? error.message : 'Authentication failed.' });
