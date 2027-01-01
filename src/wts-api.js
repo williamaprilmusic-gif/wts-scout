@@ -202,6 +202,30 @@ export async function createPlayer(payload, _userId) {
   return result?.player || result;
 }
 
+export async function uploadPlayerPhoto(playerId, file) {
+  if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Choose a JPEG, PNG or WebP image.');
+  }
+  if (file.size > 2 * 1024 * 1024) throw new Error('Player photos must be 2 MB or smaller.');
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+    reader.readAsDataURL(file);
+  });
+  if (isPreviewMode) {
+    const players = getPreviewPlayers().map(player => player.id === playerId ? { ...player, avatar_url: dataUrl } : player);
+    writePreviewStorage('players', players);
+    return { avatarUrl: dataUrl };
+  }
+  const data = dataUrl.split(',')[1];
+  if (!data) throw new Error('The selected image could not be encoded.');
+  return api('/api/media', {
+    method: 'POST',
+    body: JSON.stringify({ playerId, contentType: file.type, data }),
+  });
+}
+
 export async function loadWatchlist(_userId) {
   if (isPreviewMode) return getPreviewWatchlist();
   const result = await api('/api/watchlist');
