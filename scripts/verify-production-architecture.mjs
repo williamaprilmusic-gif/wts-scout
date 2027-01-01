@@ -15,6 +15,7 @@ const requiredApiRoutes = [
   'api/health.js',
   'api/players.js',
   'api/watchlist.js',
+  'api/workspaces.js',
   'api/notes.js',
   'api/reports.js',
   'api/scout.js',
@@ -45,6 +46,13 @@ for (const marker of [
 if (!clientApi.includes('export const wtsConfigured = !isPreviewMode')) {
   throw new Error('Production mode must remain the default client configuration.');
 }
+
+const authSource = await readFile('api/_lib/auth.js', 'utf8');
+for (const marker of ['active_workspace_id', 'workspace_id = s.active_workspace_id']) {
+  if (!authSource.includes(marker)) throw new Error(`Workspace-bound session marker missing from api/_lib/auth.js: ${marker}`);
+}
+const schema = await readFile('db/schema.sql', 'utf8');
+if (!schema.includes('active_workspace_id')) throw new Error('Database schema is missing app_sessions.active_workspace_id.');
 
 const packageJson = JSON.parse(await readFile('package.json', 'utf8'));
 const dependencies = { ...(packageJson.dependencies ?? {}), ...(packageJson.devDependencies ?? {}) };
