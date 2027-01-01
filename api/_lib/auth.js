@@ -72,7 +72,13 @@ export function assertSameOrigin(request) {
   const origin = request.headers?.get?.('origin');
   if (!origin) return;
   let requestOrigin;
-  try { requestOrigin = new URL(request.url).origin; } catch {
+  try {
+    const host = request.headers?.get?.('x-forwarded-host') || request.headers?.get?.('host') || request.headers?.host;
+    const forwardedProto = request.headers?.get?.('x-forwarded-proto') || request.headers?.['x-forwarded-proto'];
+    const protocol = String(forwardedProto || (process.env.VERCEL ? 'https' : 'http')).split(',')[0].trim();
+    if (!host) throw new Error('Missing request host.');
+    requestOrigin = new URL(request.url, `${protocol}://${host}`).origin;
+  } catch {
     throw Object.assign(new Error('Invalid request origin.'), { status: 403 });
   }
   if (origin !== requestOrigin) {
