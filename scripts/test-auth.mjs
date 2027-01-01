@@ -90,6 +90,14 @@ for (const [path, markerText, message] of tenantScopedRoutes) {
   assert.ok(route.includes('assertSameOrigin'), `${path} must protect state-changing requests from cross-origin calls`);
   assert.ok(route.includes(markerText), message);
 }
+for (const path of ['api/players.js', 'api/notes.js', 'api/reports.js', 'api/watchlist.js', 'api/workspaces.js']) {
+  const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.ok(route.includes('if (status < 500)'), `${path} must return expected authentication denials without logging them as server failures`);
+}
+for (const path of ['api/media.js', 'api/scout.js']) {
+  const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.ok(route.includes('if (status >= 500)'), `${path} must log server failures but not expected authentication denials`);
+}
 const mediaRouteSource = await readFile(new URL('../api/media.js', import.meta.url), 'utf8');
 assert.ok(mediaRouteSource.includes("access: 'private'"), 'player photos must be stored in private Blob storage');
 assert.ok(mediaRouteSource.includes('MAX_IMAGE_BYTES = 2 * 1024 * 1024'), 'player photo uploads must enforce the documented size limit');
