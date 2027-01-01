@@ -94,7 +94,7 @@ export default async function handler(request, response) {
         limit 1
       `;
       if (!workspace) return send(response, 403, { error: 'Your account has no active workspace.' });
-      const token = await createSession(user.id);
+      const token = await createSession(user.id, workspace.id);
       return send(response, 200, {
         session: {
           user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role },
