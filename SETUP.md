@@ -47,13 +47,21 @@ Before a large public launch, add email verification, password reset/recovery, l
 
 ## 3. Media — Vercel Blob
 
-Create a **private** Vercel Blob store and connect it to the `wts-scout` project.
+WTS Scout uses a **private** Vercel Blob store for workspace-owned scouting evidence:
+- Player photos and images
+- Match footage and video clips
+- Scouting reports and supporting documents
 
-Vercel Blob is reserved for private player profile pictures. Player scouting videos are external YouTube or TikTok links and are not uploaded or stored by WTS Scout.
+The Media library uses direct browser-to-Blob uploads so large video files do not pass through a Vercel Function request body. The server issues upload tokens only after verifying the signed-in user's active workspace, role and selected player. Upload metadata is recorded in Neon. File listing, streaming and deletion re-check workspace membership; the browser never receives the Blob read/write token.
 
-Profile-picture uploads must be authenticated and scoped to the active workspace and player. Do not expose arbitrary Blob path access.
+Required variables supplied by the connected Vercel Blob store:
 
-For current Vercel Blob OIDC stores, connect the store to the project; Vercel supplies short-lived OIDC credentials and the connected store ID (`BLOB_STORE_ID`). Older/static-token stores can use `BLOB_READ_WRITE_TOKEN` instead.
+```text
+BLOB_READ_WRITE_TOKEN
+BLOB_STORE_ID
+```
+
+Keep the Blob store private. Never make scouting evidence public or accept a browser-supplied workspace ID as authorization.
 
 ## 4. AI — Vercel AI Gateway
 
