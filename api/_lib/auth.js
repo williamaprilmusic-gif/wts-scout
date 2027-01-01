@@ -93,12 +93,15 @@ export function sessionCookie(token) {
   return cookieString(token, SESSION_DAYS * 24 * 60 * 60);
 }
 
-export async function createSession(userId) {
+export async function createSession(userId, workspaceId) {
+  if (typeof workspaceId !== 'string' || !workspaceId) throw new Error('An active workspace is required.');
   const sql = db();
   const token = randomBytes(32).toString('base64url');
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  await sql`insert into app_sessions (user_id, token_hash, expires_at) values (${userId}::uuid, ${tokenHash}, ${expiresAt}::timestamptz)`;
+  await sql`insert into app_sessions (user_id, active_workspace_id, token_hash, expires_at) select ${userId}::uuid, wm.workspace_id, ${tokenHash}, ${expiresAt}::timestamptz from workspace_members wm where wm.user_id = ${userId}::uuid and wm.workspace_id = ${workspaceId} limit 1`;
+  const [created] = await sql`select id from app_sessions where token_hash = ${tokenHash} limit 1`;
+  if (!created) throw Object.assign(new Error('The selected workspace is not accessible.'), { status: 403 });
   return token;
 }
 
@@ -129,11 +132,10 @@ export async function requireAuth(request, { roles = [], workspaceRoles = [] } =
       s.expires_at
     from app_sessions s
     join app_users u on u.id = s.user_id
-    join workspace_members wm on wm.user_id = s.user_id
-    join workspaces w on w.id = wm.workspace_id
+    join workspace_members wm on wm.user_id = s.user_id and wm.workspace_id = s.active_workspace_id
+    join workspaces w on w.id = s.active_workspace_id
     where s.token_hash = ${tokenHash}
       and s.expires_at > now()
-    order by wm.created_at asc
     limit 1
   `;
 
