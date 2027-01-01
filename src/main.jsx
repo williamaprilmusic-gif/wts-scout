@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';\nimport MediaLibrary from './MediaLibrary.jsx';
+import React, { useEffect, useMemo, useState } from 'react';
+import MediaLibrary from './MediaLibrary.jsx';
 import { createRoot } from 'react-dom/client';
 import { Activity, ArrowUpRight, Bookmark, Building2, CheckCircle2, ChevronDown, ChevronRight, FileText, GraduationCap, LayoutDashboard, LogIn, LogOut, Menu, Plus, Radar, Search, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
 import './styles.css';
