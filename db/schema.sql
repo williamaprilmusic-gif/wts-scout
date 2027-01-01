@@ -127,3 +127,22 @@ create trigger player_profiles_updated_at before update on player_profiles for e
 
 drop trigger if exists app_users_updated_at on app_users;
 create trigger app_users_updated_at before update on app_users for each row execute function set_wts_updated_at();
+
+-- Private media metadata. The Blob object itself is private; workspace membership
+-- is checked by the API before listing, streaming, uploading or deleting each asset.
+create table if not exists media_assets (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text not null references workspaces(id) on delete cascade,
+  player_id uuid references player_profiles(id) on delete cascade,
+  uploaded_by uuid not null references app_users(id) on delete cascade,
+  category text not null check (category in ('image','video','document')),
+  pathname text not null unique,
+  blob_url text not null unique,
+  filename text not null,
+  content_type text not null,
+  size_bytes bigint not null default 0 check (size_bytes >= 0),
+  description text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists media_assets_workspace_created_idx on media_assets(workspace_id, created_at desc);
+create index if not exists media_assets_player_created_idx on media_assets(workspace_id, player_id, created_at desc);
