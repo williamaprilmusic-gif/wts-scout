@@ -268,3 +268,16 @@ export async function saveReport(_userId, playerId, report) {
   }
   await api('/api/reports', { method: 'POST', body: JSON.stringify({ playerId, title: report.title, content: report.content, fitScore: report.fitScore || null }) });
 }
+
+export async function loadWorkspaces() {
+  if (isPreviewMode) return [];
+  const result = await api('/api/workspaces');
+  return Array.isArray(result.workspaces) ? result.workspaces : [];
+}
+
+export async function switchWorkspace(workspaceId) {
+  if (isPreviewMode) throw new Error('Workspace switching is unavailable in preview mode.');
+  await api('/api/workspaces', { method: 'POST', body: JSON.stringify({ workspaceId }) });
+  const result = await api('/api/auth');
+  return notifyAuth(result);
+}
