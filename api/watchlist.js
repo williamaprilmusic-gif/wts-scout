@@ -42,9 +42,12 @@ export default async function handler(request, response) {
     await sql`delete from watchlists where workspace_id = ${workspaceId} and player_id = ${playerId}::uuid`;
     return response?.status ? response.status(200).json({ ok: true }) : json({ ok: true });
   } catch (error) {
+    const status = Number.isInteger(error?.status) ? error.status : 500;
+    if (status < 500) {
+      const payload = { error: status === 401 ? 'Authentication required.' : (error.message || 'Request rejected.') };
+      return response?.status ? response.status(status).json(payload) : json(payload, status);
+    }
     const result = serverError(error);
-    const status = error?.status || 500;
-    if (response?.status) return response.status(status).json(await result.json());
+    if (response?.status) return response.status(500).json({ error: 'Internal server error.' });
     return result;
-  }
-}
+  }}
