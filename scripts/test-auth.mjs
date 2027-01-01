@@ -81,6 +81,7 @@ const tenantScopedRoutes = [
   ['api/notes.js', 'workspace_id = ${workspaceId}', 'note reads and writes must be workspace-scoped'],
   ['api/reports.js', 'workspace_id = ${workspaceId}', 'report reads and writes must be workspace-scoped'],
   ['api/watchlist.js', 'workspace_id = ${workspaceId}', 'watchlist reads and writes must be workspace-scoped'],
+  ['api/media.js', 'workspace_id = ${workspaceId}', 'private media must be workspace-scoped'],
   ['api/scout.js', 'workspace_id = ${auth.workspace.id}', 'AI scouting must load players only from the active workspace'],
 ];
 for (const [path, markerText, message] of tenantScopedRoutes) {
@@ -89,6 +90,12 @@ for (const [path, markerText, message] of tenantScopedRoutes) {
   assert.ok(route.includes('assertSameOrigin'), `${path} must protect state-changing requests from cross-origin calls`);
   assert.ok(route.includes(markerText), message);
 }
+const mediaRouteSource = await readFile(new URL('../api/media.js', import.meta.url), 'utf8');
+assert.ok(mediaRouteSource.includes("access: 'private'"), 'player photos must be stored in private Blob storage');
+assert.ok(mediaRouteSource.includes('MAX_IMAGE_BYTES = 2 * 1024 * 1024'), 'player photo uploads must enforce the documented size limit');
+assert.ok(mediaRouteSource.includes('validImage(bytes, contentType)'), 'player photo uploads must validate image file signatures');
+assert.ok(mediaRouteSource.includes('get(player.avatar_url, { access: ' + "'private'" + ' })'), 'private player photos must be served through authenticated Blob reads');
+assert.ok(mediaRouteSource.includes('where id = ${playerId}::uuid and workspace_id = ${workspaceId}'), 'media reads and writes must verify player ownership in the active workspace');
 const workspaceRouteSource = await readFile(new URL('../api/workspaces.js', import.meta.url), 'utf8');
 assert.ok(workspaceRouteSource.includes('where wm.user_id = ${auth.user.id}::uuid and wm.workspace_id = ${workspaceId}'), 'workspace switching must verify that the authenticated user is a member');
 assert.ok(workspaceRouteSource.includes('assertSameOrigin(request)'), 'workspace switching must enforce same-origin requests');
