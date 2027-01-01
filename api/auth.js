@@ -173,7 +173,7 @@ export default async function handler(request, response) {
 
     if (action === 'admin-recovery-complete') {
       const email = normalizeEmail(body.email);
-      if (typeof body.code !== 'string' || !/^\\d{6}$/.test(body.code)) return send(response, 400, { error: 'Enter the six-digit verification code.' });
+      if (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code)) return send(response, 400, { error: 'Enter the six-digit verification code.' });
       if (typeof body.password !== 'string') return send(response, 400, { error: 'Password must be between 8 and 128 characters.' });
       const result = await completeAdminRecovery(sql, email, body.code, body.password, body.name);
       if (result.error) return send(response, result.status, { error: result.error });
