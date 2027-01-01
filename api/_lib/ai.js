@@ -30,14 +30,27 @@ const reportJsonSchema = {
 };
 
 const DEFAULT_MODEL = 'google/gemini-2.5-flash-lite';
-const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
+const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
+
+function gatewayUrl() {
+  const neonBase = process.env.NEON_AI_GATEWAY_BASE_URL?.replace(/\\/+$/, '');
+  return neonBase ? `${neonBase}/v1/chat/completions` : VERCEL_GATEWAY_URL;
+}
+
+function gatewayToken() {
+  return process.env.NEON_AI_GATEWAY_TOKEN || process.env.AI_GATEWAY_API_KEY || '';
+}
 
 function modelFromEnv() {
   return process.env.WTS_SCOUT_MODEL || DEFAULT_MODEL;
 }
 
 function gatewayConfigured() {
-  return Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN);
+  return Boolean(
+    (process.env.NEON_AI_GATEWAY_TOKEN && process.env.NEON_AI_GATEWAY_BASE_URL) ||
+    process.env.AI_GATEWAY_API_KEY ||
+    process.env.VERCEL_OIDC_TOKEN
+  );
 }
 
 async function generateWithGateway({ prompt, system }) {
@@ -48,10 +61,10 @@ async function generateWithGateway({ prompt, system }) {
   const headers = {
     'Content-Type': 'application/json',
   };
-  if (process.env.AI_GATEWAY_API_KEY) headers.Authorization = `Bearer ${process.env.AI_GATEWAY_API_KEY}`;
+  if (gatewayToken()) headers.Authorization = `Bearer ${gatewayToken()}`;
   if (process.env.VERCEL_OIDC_TOKEN) headers['x-vercel-oidc-token'] = process.env.VERCEL_OIDC_TOKEN;
 
-  const response = await fetch(GATEWAY_URL, {
+  const response = await fetch(gatewayUrl(), {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -87,7 +100,7 @@ async function generateWithGateway({ prompt, system }) {
 
 export function getScoutingAI() {
   return {
-    provider: 'vercel-ai-gateway',
+    provider: process.env.NEON_AI_GATEWAY_TOKEN ? 'neon-ai-gateway' : 'vercel-ai-gateway',
     model: modelFromEnv(),
     async generateStructured(input) {
       return generateWithGateway(input);
