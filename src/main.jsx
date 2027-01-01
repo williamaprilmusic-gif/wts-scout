@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';\nimport MediaLibrary from './MediaLibrary.jsx';
 import { createRoot } from 'react-dom/client';
 import { Activity, ArrowUpRight, Bookmark, Building2, CheckCircle2, ChevronDown, ChevronRight, FileText, GraduationCap, LayoutDashboard, LogIn, LogOut, Menu, Plus, Radar, Search, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
 import './styles.css';
@@ -10,7 +10,7 @@ const nav = [
   { key: 'players', label: 'Players', icon: Users },
   { key: 'shortlist', label: 'Shortlists', icon: Bookmark },
   { key: 'crm', label: 'Scout CRM', icon: Activity },
-  { key: 'reports', label: 'Reports', icon: FileText },
+  { key: 'reports', label: 'Reports', icon: FileText },\n  { key: 'media', label: 'Media library', icon: FileText },
   { key: 'clubs', label: 'Clubs', icon: Building2 },
   { key: 'academy', label: 'Academy', icon: GraduationCap },
 ];
