@@ -110,9 +110,9 @@ export function getScoutingAI() {
 
 export function getScoutingProviderStatus() {
   return {
-    provider: 'vercel-ai-gateway',
+    provider: process.env.NEON_AI_GATEWAY_TOKEN ? 'neon-ai-gateway' : 'vercel-ai-gateway',
     model: modelFromEnv(),
     configured: gatewayConfigured(),
-    auth: process.env.AI_GATEWAY_API_KEY ? 'api-key' : process.env.VERCEL_OIDC_TOKEN ? 'oidc' : 'missing',
+    auth: process.env.NEON_AI_GATEWAY_TOKEN ? 'neon-token' : process.env.AI_GATEWAY_API_KEY ? 'api-key' : process.env.VERCEL_OIDC_TOKEN ? 'oidc' : 'missing',
   };
 }
