@@ -10,7 +10,8 @@ const nav = [
   { key: 'players', label: 'Players', icon: Users },
   { key: 'shortlist', label: 'Shortlists', icon: Bookmark },
   { key: 'crm', label: 'Scout CRM', icon: Activity },
-  { key: 'reports', label: 'Reports', icon: FileText },\n  { key: 'media', label: 'Media library', icon: FileText },
+  { key: 'reports', label: 'Reports', icon: FileText },
+  { key: 'media', label: 'Media library', icon: FileText },
   { key: 'clubs', label: 'Clubs', icon: Building2 },
   { key: 'academy', label: 'Academy', icon: GraduationCap },
 ];
