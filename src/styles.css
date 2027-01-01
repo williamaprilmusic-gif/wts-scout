@@ -16,3 +16,35 @@
 @media (max-width:520px){.player-grid,.player-grid.large{grid-template-columns:1fr}.metric-grid{grid-template-columns:1fr 1fr}.top-actions .top-divider,.top-actions .avatar{display:none}.hero h1{font-size:32px}.hero p{font-size:12px}.profile-stat-grid{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}.drawer{width:100%;padding:17px}}
 
 .workspace-switcher{min-width:0;flex:1}.workspace-select{display:block;width:100%;max-width:175px;border:0;background:transparent;color:var(--text);font:700 11px Manrope;outline:none;cursor:pointer;padding:3px 18px 3px 0}.workspace-select option{background:#0b1711;color:#e9f2e9}.workspace-select:disabled{opacity:.75;cursor:default}
+
+
+.big-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.photo-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.photo-upload input {
+  max-width: 190px;
+  font-size: 11px;
+}
+.photo-error {
+  margin: 0 0 12px;
+  color: #fda29b;
+  font-size: 12px;
+}
