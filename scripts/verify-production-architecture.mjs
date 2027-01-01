@@ -19,6 +19,7 @@ const requiredApiRoutes = [
   'api/notes.js',
   'api/reports.js',
   'api/scout.js',
+  'api/media.js',
 ];
 for (const file of requiredApiRoutes) {
   try { await readFile(file, 'utf8'); } catch { throw new Error(`Missing required API route: ${file}`); }
@@ -53,6 +54,12 @@ for (const marker of ['active_workspace_id', 'workspace_id = s.active_workspace_
 }
 const schema = await readFile('db/schema.sql', 'utf8');
 if (!schema.includes('active_workspace_id')) throw new Error('Database schema is missing app_sessions.active_workspace_id.');
+if (!schema.includes('create table if not exists media_assets')) throw new Error('Database schema is missing workspace-scoped media metadata.');
+const mediaApi = await readFile('api/media.js', 'utf8');
+for (const marker of ['handleUpload', 'requireAuth', 'workspace_id', 'access: \'private\'', 'onUploadCompleted']) {
+  if (!mediaApi.includes(marker)) throw new Error(`Private media API is missing security marker: ${marker}`);
+}
+if (!mediaApi.includes('assertSameOrigin')) throw new Error('Private media API is missing same-origin protection.');
 
 const packageJson = JSON.parse(await readFile('package.json', 'utf8'));
 const dependencies = { ...(packageJson.dependencies ?? {}), ...(packageJson.devDependencies ?? {}) };
