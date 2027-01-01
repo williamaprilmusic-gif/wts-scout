@@ -18,6 +18,7 @@ const requiredApiRoutes = [
   'api/workspaces.js',
   'api/notes.js',
   'api/reports.js',
+  'api/media.js',
   'api/scout.js',
 ];
 for (const file of requiredApiRoutes) {
