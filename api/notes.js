@@ -14,7 +14,7 @@ export default async function handler(request, response) {
     const sql = db();
 
     if (request.method === 'GET') {
-      const url = new URL(request.url);
+      const url = new URL(request.url, 'http://localhost');
       const playerId = url.searchParams.get('playerId');
       if (!playerId || !/^[0-9a-fA-F-]{36}$/.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
       const rows = await sql`
