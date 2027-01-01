@@ -14,6 +14,19 @@ const sameOriginRequest = {
   headers: new Headers({ origin: 'https://wts-scout.example', 'sec-fetch-site': 'same-origin' }),
 };
 assert.doesNotThrow(() => assertSameOrigin(sameOriginRequest));
+const relativeSameOriginRequest = {
+  method: 'POST',
+  url: '/api/auth',
+  headers: new Headers({ host: 'wts-scout.example', 'x-forwarded-proto': 'https', origin: 'https://wts-scout.example', 'sec-fetch-site': 'same-origin' }),
+};
+assert.doesNotThrow(() => assertSameOrigin(relativeSameOriginRequest), 'relative Vercel request URLs must pass same-origin validation');
+const relativeCrossOriginRequest = {
+  method: 'POST',
+  url: '/api/auth',
+  headers: new Headers({ host: 'wts-scout.example', 'x-forwarded-proto': 'https', origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' }),
+};
+assert.throws(() => assertSameOrigin(relativeCrossOriginRequest), (error) => error?.status === 403, 'relative Vercel request URLs must still reject cross-origin requests');
+
 
 const crossOriginRequest = {
   method: 'POST',
