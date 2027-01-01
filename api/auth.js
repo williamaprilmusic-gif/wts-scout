@@ -83,6 +83,8 @@ async function completeAdminRecovery(sql, email, code, password, name) {
     await sql`update wts_admin_recovery set attempts = attempts + 1 where email = ${email}`;
     return { error: 'The verification code is invalid or expired.', status: 400 };
   }
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) return { error: 'Password must be between 8 and 128 characters.', status: 400 };
+  const passwordHash = await hashPassword(password);
   const [consumed] = await sql`
     update wts_admin_recovery set consumed_at = now()
     where email = ${email} and code_hash = ${digest(code)}
@@ -91,7 +93,6 @@ async function completeAdminRecovery(sql, email, code, password, name) {
   `;
   if (!consumed) return { error: 'The verification code is invalid or expired.', status: 400 };
 
-  const passwordHash = await hashPassword(password);
   const fullName = typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 120 ? name.trim() : 'WTS Scout Administrator';
   let [user] = await sql`select id, email, full_name from app_users where lower(email) = ${email} limit 1`;
   if (user) {
