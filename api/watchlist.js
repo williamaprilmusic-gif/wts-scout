@@ -19,7 +19,9 @@ export default async function handler(request, response) {
     }
 
     if (!['POST', 'DELETE'].includes(request.method)) return methodNotAllowed('GET, POST or DELETE');
-    await requireAuth(request, { workspaceRoles: ['owner', 'scout', 'analyst'] });
+    if (!['owner', 'scout', 'analyst'].includes(auth.workspace.role)) {
+      return response?.status ? response.status(403).json({ error: 'You do not have permission to modify this watchlist.' }) : json({ error: 'You do not have permission to modify this watchlist.' }, 403);
+    }
     const body = await bodyOf(request);
     const playerId = body.playerId || body.player_id;
     if (!playerId || !/^[0-9a-fA-F-]{36}$/.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
