@@ -98,7 +98,13 @@ for (const path of ['api/media.js', 'api/scout.js']) {
   const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.ok(route.includes('if (status >= 500)'), `${path} must log server failures but not expected authentication denials`);
 }
+const playerRouteSource = await readFile(new URL('../api/players.js', import.meta.url), 'utf8');
+assert.ok(playerRouteSource.includes('const auth = await requireAuth(request);'), 'viewer members must be allowed to read player profiles');
+assert.ok(playerRouteSource.includes("if (!canWrite) return json({ error: 'You do not have permission to create player profiles.' }, 403);"), 'viewer members must not create player profiles');
 const mediaRouteSource = await readFile(new URL('../api/media.js', import.meta.url), 'utf8');
+assert.ok(mediaRouteSource.includes('const auth = await requireAuth(request);'), 'viewer members must be allowed to read player photos');
+assert.ok(mediaRouteSource.includes("if (!canWrite) return json({ error: 'You do not have permission to upload player photos.' }, 403);"), 'viewer members must not upload player photos');
+assert.ok(mediaRouteSource.includes("if (!canWrite) return json({ error: 'You do not have permission to remove player photos.' }, 403);"), 'viewer members must not remove player photos');
 assert.ok(mediaRouteSource.includes("access: 'private'"), 'player photos must be stored in private Blob storage');
 assert.ok(mediaRouteSource.includes('MAX_IMAGE_BYTES = 2 * 1024 * 1024'), 'player photo uploads must enforce the documented size limit');
 assert.ok(mediaRouteSource.includes('validImage(bytes, contentType)'), 'player photo uploads must validate image file signatures');
