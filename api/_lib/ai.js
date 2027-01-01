@@ -29,7 +29,7 @@ const reportJsonSchema = {
   },
 };
 
-const DEFAULT_MODEL = 'google/gemini-2.5-flash-lite';
+const DEFAULT_MODEL = 'gemini-3-flash';
 function gatewayUrl() {
   const neonBase = process.env.NEON_AI_GATEWAY_BASE_URL?.trim().replace(/\/+$/, '');
   return neonBase ? `${neonBase}/v1/chat/completions` : 'https://ai-gateway.vercel.sh/v1/chat/completions';
@@ -49,12 +49,10 @@ function gatewayConfigured() {
 
 async function generateWithGateway({ prompt, system }) {
   if (!gatewayConfigured()) {
-    throw Object.assign(new Error('Vercel AI Gateway is not configured.'), { status: 503 });
+    throw Object.assign(new Error('Neon AI Gateway is not configured.'), { status: 503 });
   }
 
-  const headers = {
-    'Content-Type': 'application/json',
-  };
+  const headers = { 'Content-Type': 'application/json' };
   if (gatewayToken()) headers.Authorization = `Bearer ${gatewayToken()}`;
   if (process.env.VERCEL_OIDC_TOKEN) headers['x-vercel-oidc-token'] = process.env.VERCEL_OIDC_TOKEN;
 
@@ -94,7 +92,7 @@ async function generateWithGateway({ prompt, system }) {
 
 export function getScoutingAI() {
   return {
-    provider: 'vercel-ai-gateway',
+    provider: 'neon-ai-gateway',
     model: modelFromEnv(),
     async generateStructured(input) {
       return generateWithGateway(input);
@@ -104,7 +102,7 @@ export function getScoutingAI() {
 
 export function getScoutingProviderStatus() {
   return {
-    provider: 'vercel-ai-gateway',
+    provider: 'neon-ai-gateway',
     model: modelFromEnv(),
     configured: gatewayConfigured(),
     auth: process.env.NEON_AI_GATEWAY_TOKEN ? 'neon-token' : process.env.AI_GATEWAY_API_KEY ? 'api-key' : process.env.VERCEL_OIDC_TOKEN ? 'oidc' : 'missing',
