@@ -75,4 +75,23 @@ for (const path of ['/api/reports?playerId=123e4567-e89b-12d3-a456-426614174000'
 }
 
 
+
+const tenantScopedRoutes = [
+  ['api/players.js', 'workspace_id = ${workspaceId}', 'player reads and writes must be workspace-scoped'],
+  ['api/notes.js', 'workspace_id = ${workspaceId}', 'note reads and writes must be workspace-scoped'],
+  ['api/reports.js', 'workspace_id = ${workspaceId}', 'report reads and writes must be workspace-scoped'],
+  ['api/watchlist.js', 'workspace_id = ${workspaceId}', 'watchlist reads and writes must be workspace-scoped'],
+  ['api/scout.js', 'workspace_id = ${auth.workspace.id}', 'AI scouting must load players only from the active workspace'],
+];
+for (const [path, markerText, message] of tenantScopedRoutes) {
+  const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.ok(route.includes('requireAuth'), `${path} must authenticate every request`);
+  assert.ok(route.includes('assertSameOrigin'), `${path} must protect state-changing requests from cross-origin calls`);
+  assert.ok(route.includes(markerText), message);
+}
+const workspaceRouteSource = await readFile(new URL('../api/workspaces.js', import.meta.url), 'utf8');
+assert.ok(workspaceRouteSource.includes('where wm.user_id = ${auth.user.id}::uuid and wm.workspace_id = ${workspaceId}'), 'workspace switching must verify that the authenticated user is a member');
+assert.ok(workspaceRouteSource.includes('assertSameOrigin(request)'), 'workspace switching must enforce same-origin requests');
+assert.ok(workspaceRouteSource.includes('where s.token_hash = ${tokenHash}'), 'workspace switching must update only the authenticated session');
+
 console.log('WTS Scout auth, workspace isolation and administrator recovery checks passed.');
