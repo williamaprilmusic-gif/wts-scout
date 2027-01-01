@@ -27,14 +27,14 @@ assert.equal(authErrorStatus(new Error('unknown')), 500);
 
 const authSource = await readFile(new URL('../api/_lib/auth.js', import.meta.url), 'utf8');
 assert.match(authSource, /active_workspace_id/, 'sessions must store an active workspace');
-assert.match(authSource, /wm\\.workspace_id = s\\.active_workspace_id/, 'authentication must authorize only the session workspace');
-assert.doesNotMatch(authSource, /order by wm\\.created_at asc/, 'authentication must not silently choose the oldest workspace');
+assert.match(authSource, /wm\.workspace_id = s\\.active_workspace_id/, 'authentication must authorize only the session workspace');
+assert.doesNotMatch(authSource, /order by wm\.created_at asc/, 'authentication must not silently choose the oldest workspace');
 
 const workspaceRoute = await readFile(new URL('../api/workspaces.js', import.meta.url), 'utf8');
 assert.match(workspaceRoute, /workspace_members/, 'workspace listing and switching must verify membership');
 assert.match(workspaceRoute, /update app_sessions/, 'workspace switching must update the authenticated session');
 
 const authApi = await readFile(new URL('../api/auth.js', import.meta.url), 'utf8');
-assert.equal((authApi.match(/createSession\\(user\\.id, workspace\\.id\\)/g) || []).length, 2, 'signup and signin must bind sessions to their workspace');
+assert.equal((authApi.match(/createSession\(user\.id, workspace\.id\)/g) || []).length, 2, 'signup and signin must bind sessions to their workspace');
 
 console.log('WTS Scout auth and workspace isolation checks passed.');
