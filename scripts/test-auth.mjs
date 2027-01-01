@@ -35,7 +35,7 @@ assert.match(workspaceRoute, /workspace_members/, 'workspace listing and switchi
 assert.match(workspaceRoute, /update app_sessions/, 'workspace switching must update the authenticated session');
 
 const authApi = await readFile(new URL('../api/auth.js', import.meta.url), 'utf8');
-assert.equal((authApi.match(/createSession\(user\.id, workspace\.id\)/g) || []).length, 2, 'signup and signin must bind sessions to their workspace');
+assert.equal((authApi.match(/createSession\(user\.id, workspace\.id\)/g) || []).length, 3, 'signup, signin and verified administrator recovery must bind sessions to their workspace');
 
 const recoverySource = await readFile(new URL('../api/auth.js', import.meta.url), 'utf8');
 assert.ok(recoverySource.includes('process.env.WTS_Resend_API'), 'administrator recovery must use the configured WTS Resend key');
