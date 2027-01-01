@@ -106,6 +106,7 @@ function App() {
       {page === 'shortlist' && <Shortlist players={players.filter(p => watchlist.includes(p.id))} onSelect={setSelected} onShortlist={handleShortlist}/>} 
       {page === 'crm' && <CRM players={players} watchlist={watchlist} onSelect={setSelected}/>} 
       {page === 'reports' && <Reports players={players} onSelect={setSelected} openReport={p => { setSelected(p); setModal({ type: 'report', player: p }); }}/>} 
+      {page === 'media' && <MediaLibrary players={players} workspaceId={session?.workspace?.id} onToast={showToast}/>}
       {page === 'clubs' && <OrganisationPage kind="club" onToast={showToast}/>} 
       {page === 'academy' && <OrganisationPage kind="academy" onToast={showToast}/>} 
     </main>
