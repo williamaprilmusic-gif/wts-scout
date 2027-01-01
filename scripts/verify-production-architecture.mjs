@@ -61,13 +61,13 @@ for (const dependency of ['@neondatabase/serverless', '@vercel/blob', 'zod']) {
 }
 
 const setup = await readFile('SETUP.md', 'utf8');
-for (const variable of ['DATABASE_URL', 'BLOB_STORE_ID', 'AI_GATEWAY_API_KEY', 'WTS_SCOUT_MODEL']) {
+for (const variable of ['DATABASE_URL', 'BLOB_STORE_ID', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WTS_SCOUT_MODEL']) {
   if (!setup.includes(variable)) throw new Error(`SETUP.md does not document required server-side variable: ${variable}`);
 }
 
 const aiSource = await readFile('api/_lib/ai.js', 'utf8');
-for (const marker of ['getScoutingAI', 'generateStructured', 'AI_GATEWAY_API_KEY', 'WTS_SCOUT_MODEL', 'ai-gateway.vercel.sh']) {
-  if (!aiSource.includes(marker)) throw new Error(`AI Gateway provider interface missing marker: ${marker}`);
+for (const marker of ['getScoutingAI', 'generateStructured', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'gemini-3-flash']) {
+  if (!aiSource.includes(marker)) throw new Error(`Neon AI Gateway provider interface missing marker: ${marker}`);
 }
 
 console.log('WTS Scout production architecture checks passed.');
