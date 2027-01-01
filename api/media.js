@@ -1,6 +1,6 @@
 import { del, get } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
-import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { db, json, methodNotAllowed } from './_lib/db.js';
 import { requireAuth, assertSameOrigin } from './_lib/auth.js';
 
@@ -140,15 +140,19 @@ export default async function handler(request, response) {
         const blob = await get(asset.pathname, { access: 'private' });
         if (!blob || blob.statusCode !== 200) return json({ error: 'Stored file not found.' }, 404);
         const filename = safeName(asset.filename);
-        return new Response(blob.stream, {
-          status: 200,
-          headers: {
-            'Content-Type': asset.content_type || blob.blob.contentType || 'application/octet-stream',
-            'Content-Disposition': `inline; filename="${filename}"`,
-            'X-Content-Type-Options': 'nosniff',
-            'Cache-Control': 'private, no-store',
-          },
-        });
+        const headers = {
+          'Content-Type': asset.content_type || blob.blob.contentType || 'application/octet-stream',
+          'Content-Disposition': `inline; filename="${filename}"`,
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'private, no-store',
+        };
+        if (response?.status) {
+          response.status(200);
+          for (const [key, value] of Object.entries(headers)) response.setHeader(key, value);
+          Readable.fromWeb(blob.stream).pipe(response);
+          return;
+        }
+        return new Response(blob.stream, { status: 200, headers });
       }
 
       const playerId = url.searchParams.get('playerId');
