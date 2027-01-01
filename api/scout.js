@@ -35,8 +35,8 @@ export default async function handler(request, response) {
       report: output,
     });
   } catch (error) {
-    console.error('WTS AI scouting error', error);
     const status = error?.status || 502;
+    if (status >= 500) console.error('WTS AI scouting error', error);
     return response.status(status).json({
       error: status === 401 ? 'Authentication required.' :
         status === 403 ? error.message :
