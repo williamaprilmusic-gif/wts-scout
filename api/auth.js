@@ -64,7 +64,7 @@ export default async function handler(request, response) {
         insert into workspace_members (workspace_id, user_id, role)
         values (${workspace.id}, ${user.id}::uuid, 'owner')
       `;
-      const token = await createSession(user.id);
+      const token = await createSession(user.id, workspace.id);
       return send(response, 201, {
         session: {
           user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role },
