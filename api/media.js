@@ -93,8 +93,8 @@ export default async function handler(request, response) {
 
     return methodNotAllowed('GET, POST or DELETE');
   } catch (error) {
-    console.error('WTS Scout media error', error);
     const status = error?.status || 500;
+    if (status >= 500) console.error('WTS Scout media error', error);
     const message = status === 401 ? 'Authentication required.' :
       status === 403 ? error.message :
       status === 503 ? 'Private media storage is not configured.' :
