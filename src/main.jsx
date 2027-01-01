@@ -163,7 +163,7 @@ function AuthForm({ mode, onSubmit, busy }) {
     {mode === 'signup' && <><label>Full name<input required value={form.name} onChange={e => update('name', e.target.value)} placeholder="Your name"/></label><label>Account type<select value={form.role} onChange={e => update('role', e.target.value)}><option value="scout">Scout</option><option value="player">Player</option><option value="club">Club</option><option value="academy">Academy</option></select></label></>}
     <label>Email<input required type="email" autoComplete="email" value={form.email} onChange={e => update('email', e.target.value)} placeholder="you@example.com"/></label>
     {mode === 'recover' && recoverySent && <>
-      <label>Six-digit verification code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.code} onChange={e => update('code', e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000"/></label>
+      <label>Six-digit verification code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.code} onChange={e => update('code', e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000"/></label>
       <label>New password<input required minLength={8} maxLength={128} autoComplete="new-password" type="password" value={form.password} onChange={e => update('password', e.target.value)} placeholder="At least 8 characters"/></label>
       <label>Full name (optional)<input value={form.name} onChange={e => update('name', e.target.value)} placeholder="Administrator name"/></label>
     </>}
