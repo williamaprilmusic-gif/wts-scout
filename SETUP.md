@@ -3,7 +3,7 @@
 WTS Scout uses this production architecture:
 
 ```text
-GitHub → Vercel → Neon Postgres → Vercel Blob → Vercel AI Gateway
+GitHub → Vercel → Neon Postgres → Vercel Blob → Neon AI Gateway
 ```
 
 ## 1. Database — Neon Postgres
@@ -31,7 +31,6 @@ The Neon database is server-side only. The browser never receives `DATABASE_URL`
 WTS Scout uses database-backed application authentication rather than a browser-generated workspace ID.
 
 The current system provides:
-
 - Email/password signup and sign-in
 - Salted `scrypt` password hashing
 - Cryptographically random opaque session tokens
@@ -40,10 +39,9 @@ The current system provides:
 - Automatic workspace creation at signup
 - Workspace membership records for authorization
 - Server-derived workspace context for player, shortlist, notes, reports, AI and media APIs
+- Allowlisted administrator recovery using a one-time email code, subject to Resend sender verification
 
 No external hosted authentication project is required.
-
-Before a large public launch, add email verification, password reset/recovery, login abuse/rate limiting, audit logs and a workspace invitation flow.
 
 ## 3. Media — Vercel Blob
 
@@ -55,18 +53,19 @@ Profile-picture uploads must be authenticated and scoped to the active workspace
 
 For current Vercel Blob OIDC stores, connect the store to the project; Vercel supplies short-lived OIDC credentials and the connected store ID (`BLOB_STORE_ID`). Older/static-token stores can use `BLOB_READ_WRITE_TOKEN` instead.
 
-## 4. AI — Vercel AI Gateway
+## 4. AI — Neon AI Gateway
 
-Production scouting generation uses Vercel AI Gateway through its OpenAI-compatible Chat Completions endpoint. This provides a single managed integration and leaves model routing behind a server-side adapter.
+Production scouting generation uses Neon's OpenAI-compatible Chat Completions endpoint. The server-side adapter reads the Neon gateway URL and bearer token from Vercel environment variables.
 
 Required variables:
 
 ```text
-AI_GATEWAY_API_KEY
-WTS_SCOUT_MODEL=google/gemini-2.5-flash-lite
+NEON_AI_GATEWAY_BASE_URL
+NEON_AI_GATEWAY_TOKEN
+WTS_SCOUT_MODEL=gemini-3-flash
 ```
 
-On Vercel, a supported OIDC configuration may be used instead of a static gateway key.
+The default model ID is `gemini-3-flash`, a Neon catalog model ID. Override it only with a currently released model that supports the Chat Completions endpoint and the structured JSON response format used by WTS Scout. The legacy `AI_GATEWAY_API_KEY` fallback is retained only for deployments that still use Vercel AI Gateway; it is not the Neon credential.
 
 ## 5. Environment variables
 
@@ -76,26 +75,21 @@ Keep these values server-side in Vercel Project Settings:
 DATABASE_URL
 BLOB_STORE_ID (OIDC Blob stores)
 BLOB_READ_WRITE_TOKEN (legacy Blob stores only)
-AI_GATEWAY_API_KEY (or supported Vercel OIDC)
+NEON_AI_GATEWAY_BASE_URL
+NEON_AI_GATEWAY_TOKEN
 WTS_SCOUT_MODEL
+WTS_ADMIN_EMAIL
+WTS_Resend_API
+WTS_RESEND_FROM (verified Resend sender recommended)
 ```
 
-Do not place database, Blob or AI secrets in Vite `VITE_*` variables.
+Do not place database, Blob or AI secrets in Vite `VITE_*` variables. The administrator email is an allowlist address, not an authentication credential. Never paste passwords, API keys or recovery codes into chat.
 
 ## Neon production connection
 
-WTS Scout uses Neon Postgres through the Vercel Marketplace. The repository already contains the Neon serverless driver, production database helper and `db/schema.sql`; the remaining step is connecting the Vercel project to a Neon resource so Vercel injects `DATABASE_URL`.
+WTS Scout uses Neon Postgres through the Vercel Marketplace. The repository contains the Neon serverless driver, production database helper and `db/schema.sql`; connect the Vercel project to the Neon resource and ensure `DATABASE_URL` is present in the required environments.
 
-From an authenticated Vercel CLI session in the WTS Scout project directory:
-
-```bash
-vercel integration add neon --name wts-scout-db -e production -e preview
-```
-
-The current Neon/Vercel flow provisions the resource and connects environment variables such as `DATABASE_URL` to the selected Vercel environments. Vercel/Neon also support isolated Neon branches for Preview deployments. citeturn646448search1turn646448search2
-
-After the connection is created, apply the complete `db/schema.sql` in the connected Neon database, then create a fresh Vercel deployment. The WTS health endpoint should change from database `configured=false / schemaReady=false` to `configured=true / healthy=true / schemaReady=true` once the connection and schema are correct.
-
+After the connection is created, apply the complete `db/schema.sql` in the connected Neon database, then create a fresh Vercel deployment. The WTS health endpoint should report database `configured=true / healthy=true / schemaReady=true` once the connection and schema are correct.
 
 ## Preview / Demo mode
 
@@ -118,7 +112,6 @@ For local development, set `VITE_WTS_SCOUT_MODE=demo` before running Vite to use
 
 Production safety rule: preview data is only selected when the Preview mode variable is present. Keep that variable configured only for Vercel Preview deployments; Production must leave it unset.
 
-
 ## 6. Deploy
 
 The Git repository is connected to Vercel and `main` is configured to allow Git deployments.
@@ -138,17 +131,19 @@ Use:
 /api/health
 ```
 
-The endpoint checks database connectivity/schema readiness and reports whether Blob and Vercel AI Gateway are configured. It does not expose secret values.
+The endpoint checks database connectivity/schema readiness and reports whether Blob and Neon AI Gateway are configured. It does not expose secret values and does not make a live model-generation request.
 
 ## 8. Production checklist
 
-- Neon database provisioned through Vercel Marketplace
+- Neon database provisioned and connected
 - `db/schema.sql` applied successfully
 - `DATABASE_URL` configured in Production and Preview
 - Private Vercel Blob store connected
 - Blob token/OIDC configured
-- Vercel AI Gateway configured
+- Neon AI Gateway base URL and token configured
+- AI model ID verified against the Neon catalog
 - Real authentication enabled
+- Administrator recovery email sender verified and delivery tested
 - Workspace authorization enabled on all protected APIs
 - GitHub CI production build passing
 - Current `main` commit deployed to Vercel Production
