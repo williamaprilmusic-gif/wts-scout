@@ -137,6 +137,22 @@ export async function signUp(email, password, name, role = 'scout') {
   }
 }
 
+
+export async function requestAdminRecovery(email) {
+  try {
+    const result = await api('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'admin-recovery-request', email }) });
+    return { data: result, error: null };
+  } catch (error) { return { data: null, error }; }
+}
+
+export async function completeAdminRecovery(email, code, password, name) {
+  try {
+    const result = await api('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'admin-recovery-complete', email, code, password, name }) });
+    notifyAuth(result);
+    return { data: result, error: null };
+  } catch (error) { return { data: null, error }; }
+}
+
 export async function signOut() {
   if (isPreviewMode) {
     notifyAuth(null);
