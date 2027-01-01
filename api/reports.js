@@ -28,6 +28,7 @@ export default async function handler(request, response) {
         return json({ error: 'You do not have permission to create scouting reports.' }, 403);
       }
       const body = await bodyOf(request);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'A valid JSON object is required.' }, 400);
       const playerId = body.playerId || body.player_id;
       const report = body.report || body;
       if (!playerId || !/^[0-9a-fA-F-]{36}$/.test(playerId) || !report || typeof report !== 'object' || Array.isArray(report) || typeof report.title !== 'string' || !report.title.trim()) return json({ error: 'A valid playerId and report.title are required.' }, 400);
