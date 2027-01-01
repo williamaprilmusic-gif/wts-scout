@@ -71,7 +71,7 @@ async function requestAdminRecovery(sql, email) {
 
 async function completeAdminRecovery(sql, email, code, password, name) {
   const adminEmail = normalizeEmail(process.env.WTS_ADMIN_EMAIL || '');
-  if (email !== adminEmail) return send(null, 400, { error: 'The verification code is invalid or expired.' });
+  if (email !== adminEmail) return { error: 'The verification code is invalid or expired.', status: 400 };
   const [row] = await sql`
     select code_hash, expires_at, attempts, consumed_at
     from wts_admin_recovery where email = ${email} limit 1
