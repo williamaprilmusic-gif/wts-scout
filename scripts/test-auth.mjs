@@ -52,5 +52,14 @@ const playersSource = await readFile(new URL('../api/players.js', import.meta.ur
 assert.ok(playersSource.includes("new URL(request.url, 'http://localhost')"), 'players API must accept relative Vercel request URLs');
 const relativeRequestUrl = new URL('/api/players?position=CM', 'http://localhost');
 assert.equal(relativeRequestUrl.searchParams.get('position'), 'CM', 'relative request URL query parameters must remain readable');
+const reportsSource = await readFile(new URL('../api/reports.js', import.meta.url), 'utf8');
+const notesSource = await readFile(new URL('../api/notes.js', import.meta.url), 'utf8');
+assert.ok(reportsSource.includes("new URL(request.url, 'http://localhost')"), 'reports API must accept relative Vercel request URLs');
+assert.ok(notesSource.includes("new URL(request.url, 'http://localhost')"), 'notes API must accept relative Vercel request URLs');
+for (const path of ['/api/reports?playerId=123e4567-e89b-12d3-a456-426614174000', '/api/notes?playerId=123e4567-e89b-12d3-a456-426614174000']) {
+  const parsed = new URL(path, 'http://localhost');
+  assert.ok(parsed.searchParams.get('playerId'), 'relative report and note query parameters must remain readable');
+}
+
 
 console.log('WTS Scout auth, workspace isolation and administrator recovery checks passed.');
