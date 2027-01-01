@@ -14,7 +14,7 @@ export default async function handler(request, response) {
     const sql = db();
 
     if (request.method === 'GET') {
-      const url = new URL(request.url);
+      const url = new URL(request.url, 'http://localhost');
       const q = (url.searchParams.get('q') || '').trim();
       const position = (url.searchParams.get('position') || '').trim();
       const rows = q || position
