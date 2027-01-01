@@ -31,7 +31,7 @@ const reportJsonSchema = {
 
 const DEFAULT_MODEL = 'google/gemini-2.5-flash-lite';
 function gatewayUrl() {
-  const neonBase = process.env.NEON_AI_GATEWAY_BASE_URL?.trim().replace(/\\/+$/, '');
+  const neonBase = process.env.NEON_AI_GATEWAY_BASE_URL?.trim().replace(/\/+$/, '');
   return neonBase ? `${neonBase}/v1/chat/completions` : 'https://ai-gateway.vercel.sh/v1/chat/completions';
 }
 
