@@ -48,4 +48,9 @@ assert.ok(recoverySource.includes("role = 'admin'"), 'only verified recovery may
 const clientSource = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8');
 assert.ok(clientSource.includes('Forgot password / admin access?'), 'sign-in must expose administrator recovery');
 assert.ok(clientSource.includes('Verify code and recover access'), 'recovery UI must submit the one-time code');
+const playersSource = await readFile(new URL('../api/players.js', import.meta.url), 'utf8');
+assert.match(playersSource, /new URL\\(request\\.url, ['"]http:\\/\\/localhost['"]\\)/, 'players API must accept relative Vercel request URLs');
+const relativeRequestUrl = new URL('/api/players?position=CM', 'http://localhost');
+assert.equal(relativeRequestUrl.searchParams.get('position'), 'CM', 'relative request URL query parameters must remain readable');
+
 console.log('WTS Scout auth, workspace isolation and administrator recovery checks passed.');
