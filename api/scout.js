@@ -3,6 +3,43 @@ import { requireAuth, assertSameOrigin } from './_lib/auth.js';
 import { getScoutingAI, scoutingReportSchema } from './_lib/ai.js';
 
 const MAX_BRIEF_LENGTH = 4000;
+const MAX_AI_REPORTS_PER_HOUR = 20;
+let aiRateLimitTableReady;
+
+async function enforceAiRateLimit(sql, userId) {
+  if (!aiRateLimitTableReady) {
+    aiRateLimitTableReady = sql`create table if not exists wts_ai_rate_limits (
+      user_id uuid primary key,
+      window_started_at timestamptz not null,
+      request_count integer not null,
+      updated_at timestamptz not null default now()
+    )`.catch((error) => {
+      aiRateLimitTableReady = null;
+      throw error;
+    });
+  }
+  await aiRateLimitTableReady;
+  const [row] = await sql`
+    insert into wts_ai_rate_limits (user_id, window_started_at, request_count, updated_at)
+    values (${userId}::uuid, now(), 1, now())
+    on conflict (user_id) do update set
+      window_started_at = case
+        when wts_ai_rate_limits.window_started_at <= now() - interval '1 hour' then now()
+        else wts_ai_rate_limits.window_started_at end,
+      request_count = case
+        when wts_ai_rate_limits.window_started_at <= now() - interval '1 hour' then 1
+        else wts_ai_rate_limits.request_count + 1 end,
+      updated_at = now()
+    returning request_count, window_started_at
+  `;
+  if (row.request_count > MAX_AI_REPORTS_PER_HOUR) {
+    const retryAfter = Math.max(1, Math.ceil((new Date(row.window_started_at).getTime() + 60 * 60 * 1000 - Date.now()) / 1000));
+    throw Object.assign(new Error('AI report limit reached. Please try again later.'), {
+      status: 429,
+      retryAfter,
+    });
+  }
+}
 
 async function bodyOf(request) {
   if (request.body && typeof request.body === 'object') return request.body;
@@ -35,11 +72,14 @@ export default async function handler(request, response) {
       ? body.brief.trim().slice(0, MAX_BRIEF_LENGTH)
       : 'General professional scouting assessment.';
 
-    const [player] = await db()`select * from player_profiles where id = ${body.player.id}::uuid and workspace_id = ${auth.workspace.id} limit 1`;
+    const sql = db();
+    const [player] = await sql`select * from player_profiles where id = ${body.player.id}::uuid and workspace_id = ${auth.workspace.id} limit 1`;
     if (!player) return response.status(404).json({ error: 'Player is not in your workspace.' });
 
+    await enforceAiRateLimit(sql, auth.user.id);
+
     const system = `You are WTS Scout, an evidence-led football scouting assistant. Never invent statistics, observations or player history. Separate supplied facts from scouting interpretation. Produce concise professional recruitment intelligence. For minors, avoid sensitive personal information and do not make claims about medical, psychological, contractual or family matters unless explicitly supplied. The fitScore is an internal screening aid only, not a prediction of career outcome.`;
-    const prompt = `Create a structured scouting report. Recruitment brief: ${brief}\n\nPlayer data:\n${JSON.stringify(player, null, 2)}`;
+    const prompt = `Create a structured scouting report. Recruitment brief: ${brief}\\n\\nPlayer data:\\n${JSON.stringify(player, null, 2)}`;
 
     const ai = getScoutingAI();
     const output = scoutingReportSchema.parse(await ai.generateStructured({ prompt, system }));
@@ -52,11 +92,12 @@ export default async function handler(request, response) {
   } catch (error) {
     const status = Number.isInteger(error?.status) ? error.status : 502;
     if (status >= 500) console.error('WTS AI scouting error', error);
+    if (status === 429 && error?.retryAfter) response.setHeader('Retry-After', String(error.retryAfter));
     return response.status(status).json({
       error: status === 400 ? (error.message || 'Invalid request.') :
         status === 401 ? 'Authentication required.' :
         status === 403 ? error.message :
-        status === 429 ? 'AI rate limit reached. Please try again later.' :
+        status === 429 ? (error.message || 'AI rate limit reached. Please try again later.') :
         status === 503 ? 'WTS Scout AI is not configured.' :
         status === 504 ? 'The AI scouting request timed out. Please try again.' :
         'The WTS AI scouting service could not generate a report.',
