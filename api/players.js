@@ -50,7 +50,7 @@ export default async function handler(request, response) {
       }
       const numeric = ['age', 'fit_score', 'minutes', 'goals', 'assists'];
       for (const field of numeric) {
-        if (p[field] !== undefined && p[field] !== null && (!Number.isInteger(p[field]) || p[field] < 0)) {
+        if (p[field] !== undefined && p[field] !== null && (!Number.isInteger(p[field]) || p[field] < 0 || p[field] > 2147483647)) {
           return json({ error: `${field} must be a non-negative integer.` }, 400);
         }
       }
