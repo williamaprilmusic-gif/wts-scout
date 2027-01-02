@@ -212,7 +212,7 @@ export default async function handler(request, response) {
       const workspaceName = `${body.name.trim()}'s Scout Workspace`;
       // Provision the user, workspace and owner membership in one PostgreSQL
       // statement. If any insert fails, PostgreSQL rolls the whole statement back.
-      let [provisioned];
+      let provisioned;
       try {
         [provisioned] = await sql`
           with new_user as (
