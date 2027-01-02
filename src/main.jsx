@@ -105,7 +105,7 @@ function App() {
   }
   async function handleSaveNote(playerId, note, stage) { try { await createScoutingNote(session?.user?.id, playerId, note, stage); showToast('Scout note saved.'); } catch (error) { showToast(error.message || 'Could not save note.'); } }
   if (!ready) return <div className="loading-screen"><div className="loading-mark">WTS</div><div>Connecting to WTS Scout…</div></div>;
-  if (wtsConfigured && !session) return <AuthScreen mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} busy={busy} configured />;
+  if (wtsConfigured && !session) return <AuthScreen mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} busy={busy} toast={toast} />;
 
   const filtered = players.filter(player => { const haystack = `${player.full_name || ''} ${player.position || ''} ${player.nationality || ''} ${player.current_club || ''} ${player.city || ''}`.toLowerCase(); return haystack.includes(query.toLowerCase()) && (position === 'All positions' || player.position === position); });
   const navigate = key => { setPage(key); setMobileOpen(false); };
@@ -136,10 +136,10 @@ function App() {
   </div>;
 }
 
-function AuthScreen({ mode, setMode, onSubmit, busy }) {
+function AuthScreen({ mode, setMode, onSubmit, busy, toast }) {
   const title = mode === 'signin' ? 'Welcome back.' : mode === 'signup' ? 'Build your scouting identity.' : 'Recover administrator access.';
   const description = mode === 'signin' ? 'Sign in to your scouting workspace.' : mode === 'signup' ? 'Create a player, scout, club or academy account.' : 'Verify the administrator email address and set a new password.';
-  return <div className="auth-shell"><div className="auth-card">
+  return <div className="auth-shell">{toast && <div className="toast" role="alert"><X size={16}/>{toast}</div>}<div className="auth-card">
     <div className="auth-brand"><div className="brand-mark">WTS</div><div><strong>WTS Scout</strong><span>Talent intelligence platform</span></div></div>
     <div className="eyebrow"><span className="eyebrow-dot"/> SCOUT ACCESS</div>
     <h1>{title}</h1><p>{description}</p>
