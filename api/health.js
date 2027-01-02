@@ -65,20 +65,37 @@ export default async function handler(request, response) {
   const blobStoreConfigured = configured('BLOB_STORE_ID') || blobTokenConfigured;
   const blobConfigured = blobTokenConfigured && blobStoreConfigured;
   const blob = {
-    provider: 'Vercel Blob', configured: blobConfigured, healthy: blobConfigured,
+    provider: 'Vercel Blob',
+    configured: blobConfigured,
+    // A configured token is not proof that a private upload/read succeeds.
+    verified: false,
+    health: 'not_probed',
     auth: blobTokenConfigured ? 'api-key' : 'missing',
-    store: blobStoreConfigured ? 'connected' : 'missing',
+    store: blobStoreConfigured ? 'configured' : 'missing',
   };
 
   const aiStatus = getScoutingProviderStatus();
   const ai = {
-    provider: aiStatus.provider === 'neon-ai-gateway' ? 'Neon AI Gateway' : 'Vercel AI Gateway', model: aiStatus.model, configured: aiStatus.configured, healthy: aiStatus.configured,
+    provider: aiStatus.provider === 'neon-ai-gateway' ? 'Neon AI Gateway' : 'Vercel AI Gateway',
+    model: aiStatus.model,
+    configured: aiStatus.configured,
+    // Credential presence does not prove that a model request succeeds.
+    verified: false,
+    health: 'not_probed',
     auth: aiStatus.auth,
   };
-  const healthy = database.configured && database.healthy && database.schemaReady && blob.healthy && ai.healthy;
+  const ready = database.configured && database.healthy && database.schemaReady && blob.configured && ai.configured;
   return sendJson(response, {
-    ok: healthy,
+    ok: ready,
+    ready,
+    fullyVerified: false,
+    verification: 'Database connectivity and schema are probed; Blob and AI are configuration checks only.',
     architecture: 'GitHub → Vercel → Neon Postgres → Vercel Blob → Neon AI Gateway',
-    services: { database, blob, ai }, version: '0.6.0', timestamp: new Date().toISOString(),
-  }, healthy ? 200 : 503);
+    services: {
+      database: { ...database, verified: Boolean(database.healthy && database.schemaReady) },
+      blob,
+      ai,
+    },
+    version: '0.6.0', timestamp: new Date().toISOString(),
+  }, ready ? 200 : 503);
 }
