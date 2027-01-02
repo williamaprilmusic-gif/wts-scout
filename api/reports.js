@@ -38,7 +38,7 @@ export default async function handler(request, response) {
       if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'A valid JSON object is required.' }, 400);
       const playerId = body.playerId || body.player_id;
       const report = body.report || body;
-      if (!playerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId) || !report || typeof report !== 'object' || Array.isArray(report) || typeof report.title !== 'string' || !report.title.trim()) return json({ error: 'A valid playerId and report.title are required.' }, 400);
+      if (typeof playerId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId) || !report || typeof report !== 'object' || Array.isArray(report) || typeof report.title !== 'string' || !report.title.trim()) return json({ error: 'A valid playerId and report.title are required.' }, 400);
       if (report.title.length > 240) return json({ error: 'Report title is too long.' }, 400);
       const fitScore = report.fitScore ?? report.fit_score ?? null;
       if (fitScore !== null && (!Number.isInteger(fitScore) || fitScore < 0 || fitScore > 100)) return json({ error: 'fitScore must be between 0 and 100.' }, 400);
