@@ -172,6 +172,7 @@ assert.ok(watchlistPrivacySource.includes('returning player_id'), 'watchlist mut
 const playerValidationSource = await readFile(new URL('../api/players.js', import.meta.url), 'utf8');
 for (const fragment of [
   "p.age < 6 || p.age > 50",
+  "p[field] > 2147483647",
   "p.fit_score > 100",
   "const textLimits =",
   "const positions = new Set(",
