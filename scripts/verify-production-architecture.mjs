@@ -71,4 +71,20 @@ for (const marker of ['getScoutingAI', 'generateStructured', 'NEON_AI_GATEWAY_BA
   if (!aiSource.includes(marker)) throw new Error(`Neon AI Gateway provider interface missing marker: ${marker}`);
 }
 
+
+const appSource = await readFile('src/main.jsx', 'utf8');
+const apiClientSource = await readFile('src/wts-api.js', 'utf8');
+if (!apiClientSource.includes('export async function loadReports()')) {
+  throw new Error('Saved scouting reports must be retrievable through the API client.');
+}
+if (!appSource.includes('disabled={!players.length}')) {
+  throw new Error('The AI report action must be disabled when no player profiles exist.');
+}
+if (!appSource.includes('No saved reports yet')) {
+  throw new Error('The Reports page must show a true empty state when no reports exist.');
+}
+if (!appSource.includes('Organisation management is not connected yet')) {
+  throw new Error('Unimplemented organisation management must be clearly identified as unavailable.');
+}
+
 console.log('WTS Scout production architecture checks passed.');
