@@ -75,6 +75,7 @@ create table if not exists player_profiles (
 );
 
 create index if not exists player_profiles_workspace_idx on player_profiles(workspace_id);
+create index if not exists player_profiles_workspace_created_idx on player_profiles(workspace_id, created_at desc);
 create index if not exists player_profiles_position_idx on player_profiles(workspace_id, position);
 create index if not exists player_profiles_search_idx on player_profiles using gin (to_tsvector('simple', coalesce(full_name,'') || ' ' || coalesce(position,'') || ' ' || coalesce(nationality,'') || ' ' || coalesce(current_club,'')));
 
@@ -88,6 +89,7 @@ create table if not exists watchlists (
 );
 
 create index if not exists watchlists_workspace_idx on watchlists(workspace_id);
+create index if not exists watchlists_workspace_created_idx on watchlists(workspace_id, created_at desc);
 
 create table if not exists scouting_notes (
   id uuid primary key default gen_random_uuid(),
@@ -113,6 +115,7 @@ create table if not exists scouting_reports (
 );
 
 create index if not exists scouting_reports_player_idx on scouting_reports(workspace_id, player_id, created_at desc);
+create index if not exists scouting_reports_workspace_created_idx on scouting_reports(workspace_id, created_at desc);
 
 
 create or replace function set_wts_updated_at() returns trigger language plpgsql as $$
