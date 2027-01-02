@@ -73,7 +73,7 @@ export default async function handler(request, response) {
       : 'General professional scouting assessment.';
 
     const sql = db();
-    const [player] = await sql`select * from player_profiles where id = ${body.player.id}::uuid and workspace_id = ${auth.workspace.id} limit 1`;
+    const [player] = await sql`select full_name, age, position, secondary_position, preferred_foot, nationality, city, current_club, league, status, minutes, goals, assists, strengths, bio from player_profiles where id = ${body.player.id}::uuid and workspace_id = ${auth.workspace.id} limit 1`;
     if (!player) return response.status(404).json({ error: 'Player is not in your workspace.' });
 
     await enforceAiRateLimit(sql, auth.user.id);
