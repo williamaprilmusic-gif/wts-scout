@@ -118,6 +118,8 @@ assert.ok(mediaRouteSource.includes("if (!canWrite) return json({ error: 'You do
 assert.ok(mediaRouteSource.includes("access: 'private'"), 'player photos must be stored in private Blob storage');
 assert.ok(mediaRouteSource.includes('MAX_IMAGE_BYTES = 2 * 1024 * 1024'), 'player photo uploads must enforce the documented size limit');
 assert.ok(mediaRouteSource.includes('validImage(bytes, contentType)'), 'player photo uploads must validate image file signatures');
+assert.ok(mediaRouteSource.includes('Could not clean up an uncommitted player photo from Blob storage.'), 'failed player photo database updates must attempt to remove the newly uploaded private Blob');
+assert.ok(mediaRouteSource.includes('Player photo reference was cleared, but Blob cleanup failed.'), 'photo removal must not report failure after the database reference has already been cleared');
 assert.ok(mediaRouteSource.includes('get(player.avatar_url, { access: ' + "'private'" + ' })'), 'private player photos must be served through authenticated Blob reads');
 assert.ok(mediaRouteSource.includes('where id = ${playerId}::uuid and workspace_id = ${workspaceId}'), 'media reads and writes must verify player ownership in the active workspace');
 const workspaceRouteSource = await readFile(new URL('../api/workspaces.js', import.meta.url), 'utf8');
