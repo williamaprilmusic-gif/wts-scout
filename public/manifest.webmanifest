@@ -12,8 +12,8 @@
   "categories": ["sports", "business", "productivity"],
   "icons": [
     {
-      "src": "/wts-scout-icon.svg",
-      "sizes": "any",
+      "src": "/wts-scout-approved-logo.svg",
+      "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
