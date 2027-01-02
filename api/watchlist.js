@@ -42,7 +42,7 @@ export default async function handler(request, response) {
         insert into watchlists (workspace_id, player_id)
         values (${workspaceId}, ${playerId}::uuid)
         on conflict (workspace_id, player_id) do update set player_id = excluded.player_id
-        returning *
+        returning player_id
       `;
       return response?.status ? response.status(201).json(row) : json(row, 201);
     }
