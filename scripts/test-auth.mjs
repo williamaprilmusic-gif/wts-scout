@@ -94,6 +94,11 @@ for (const path of ['api/players.js', 'api/notes.js', 'api/reports.js', 'api/wat
   const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.ok(route.includes("typeof body !== 'object' || Array.isArray(body)"), `${path} must reject null, array and primitive request bodies with 400 instead of throwing a server error`);
 }
+for (const path of ['api/auth.js', 'api/players.js', 'api/notes.js', 'api/reports.js', 'api/watchlist.js', 'api/workspaces.js', 'api/media.js']) {
+  const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.ok(route.includes("error?.name === 'SyntaxError'"), `${path} must convert malformed JSON into a 400 client error`);
+  assert.ok(route.includes("A valid JSON body is required."), `${path} must return a clear malformed JSON message`);
+}
 for (const path of ['api/players.js', 'api/notes.js', 'api/reports.js', 'api/watchlist.js', 'api/workspaces.js']) {
   const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.ok(route.includes('if (status < 500)'), `${path} must return expected authentication denials without logging them as server failures`);
