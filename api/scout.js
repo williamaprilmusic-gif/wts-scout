@@ -4,6 +4,18 @@ import { getScoutingAI, scoutingReportSchema } from './_lib/ai.js';
 
 const MAX_BRIEF_LENGTH = 4000;
 
+async function bodyOf(request) {
+  if (request.body && typeof request.body === 'object') return request.body;
+  try {
+    return await request.json();
+  } catch (error) {
+    if (error?.name === 'SyntaxError') {
+      throw Object.assign(new Error('A valid JSON body is required.'), { status: 400 });
+    }
+    throw error;
+  }
+}
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed.' });
 
@@ -11,7 +23,10 @@ export default async function handler(request, response) {
     const auth = await requireAuth(request, { workspaceRoles: ['owner', 'scout', 'analyst'] });
     assertSameOrigin(request);
 
-    const body = request.body || await request.json();
+    const body = await bodyOf(request);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return response.status(400).json({ error: 'A valid JSON object is required.' });
+    }
     if (!body?.player?.id || !/^[0-9a-fA-F-]{36}$/.test(body.player.id)) {
       return response.status(400).json({ error: 'A valid saved player profile is required.' });
     }
@@ -35,10 +50,11 @@ export default async function handler(request, response) {
       report: output,
     });
   } catch (error) {
-    const status = error?.status || 502;
+    const status = Number.isInteger(error?.status) ? error.status : 502;
     if (status >= 500) console.error('WTS AI scouting error', error);
     return response.status(status).json({
-      error: status === 401 ? 'Authentication required.' :
+      error: status === 400 ? (error.message || 'Invalid request.') :
+        status === 401 ? 'Authentication required.' :
         status === 403 ? error.message :
         status === 429 ? 'AI rate limit reached. Please try again later.' :
         status === 503 ? 'WTS Scout AI is not configured.' :
