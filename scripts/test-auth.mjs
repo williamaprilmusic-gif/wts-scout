@@ -137,4 +137,18 @@ assert.ok(workspaceRouteSource.includes('where wm.user_id = ${auth.user.id}::uui
 assert.ok(workspaceRouteSource.includes('assertSameOrigin(request)'), 'workspace switching must enforce same-origin requests');
 assert.ok(workspaceRouteSource.includes('where s.token_hash = ${tokenHash}'), 'workspace switching must update only the authenticated session');
 
+const canonicalUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+for (const value of ['123e4567-e89b-12d3-a456-426614174000', 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE']) {
+  assert.equal(canonicalUuid.test(value), true, 'canonical UUIDs must be accepted');
+}
+for (const value of ['123e4567e89b12d3a456426614174000', 'zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz', '123e4567-e89b-12d3-a456-42661417400']) {
+  assert.equal(canonicalUuid.test(value), false, 'malformed UUIDs must be rejected before PostgreSQL casts');
+}
+for (const path of ['api/scout.js', 'api/reports.js', 'api/media.js', 'api/watchlist.js', 'api/notes.js']) {
+  const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.ok(route.includes('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+), `${path} must validate canonical UUID structure`);
+  assert.ok(!route.includes('/^[0-9a-fA-F-]{36}$/'), `${path} must not accept arbitrary 36-character identifiers`);
+}
+
 console.log('WTS Scout auth, workspace isolation and administrator recovery checks passed.');
