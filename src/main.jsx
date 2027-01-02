@@ -142,9 +142,6 @@ function App() {
     catch (error) { setWatchlist(ids => active ? [...ids, player.id] : ids.filter(id => id !== player.id)); showToast(error.message || 'Could not update shortlist.'); }
   }
   async function handleSaveNote(playerId, note, stage) { try { await createScoutingNote(session?.user?.id, playerId, note, stage); showToast('Scout note saved.'); return true; } catch (error) { showToast(error.message || 'Could not save note.'); return false; } }
-  if (!ready) return <div className="loading-screen"><div className="loading-mark">WTS</div><div>Connecting to WTS Scout…</div></div>;
-  if (wtsConfigured && !session) return <AuthScreen mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} busy={busy} toast={toast} onInstall={handleInstall} showInstall={!isInstalled} />;
-
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     return players.filter(player => {
@@ -152,6 +149,9 @@ function App() {
       return (!term || haystack.includes(term)) && (position === 'All positions' || player.position === position || player.secondary_position === position);
     });
   }, [players, query, position]);
+
+  if (!ready) return <div className="loading-screen"><div className="loading-mark">WTS</div><div>Connecting to WTS Scout…</div></div>;
+  if (wtsConfigured && !session) return <AuthScreen mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} busy={busy} toast={toast} onInstall={handleInstall} showInstall={!isInstalled} />;
   const navigate = key => { setPage(key); setMobileOpen(false); };
   return <div className="app-shell">
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
