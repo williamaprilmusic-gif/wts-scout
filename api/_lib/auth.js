@@ -161,7 +161,11 @@ export async function requireAuth(request, { roles = [], workspaceRoles = [] } =
     throw Object.assign(new Error('You do not have permission to perform this action.'), { status: 403 });
   }
 
-  await sql`update app_sessions set last_seen_at = now() where token_hash = ${tokenHash}`;
+  // Avoid a database write on every authenticated API request. The session's
+  // activity timestamp is refreshed at most once every five minutes.
+  await sql`update app_sessions set last_seen_at = now()
+    where token_hash = ${tokenHash}
+      and last_seen_at < now() - interval '5 minutes'`;
   return {
     user: { id: row.user_id, email: row.email, full_name: row.full_name, role: row.account_role },
     workspace: { id: row.workspace_id, name: row.workspace_name, role: row.workspace_role },
