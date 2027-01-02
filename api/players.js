@@ -27,13 +27,13 @@ export default async function handler(request, response) {
       const position = (url.searchParams.get('position') || '').trim();
       const rows = q || position
         ? await sql`
-            select * from player_profiles
+            select id, full_name, age, position, secondary_position, preferred_foot, nationality, city, current_club, league, status, fit_score, minutes, goals, assists, strengths, bio, case when avatar_url is not null then 'private' else null end as avatar_url, created_at, updated_at from player_profiles
             where workspace_id = ${workspaceId}
               and (${q} = '' or to_tsvector('simple', coalesce(full_name,'') || ' ' || coalesce(position,'') || ' ' || coalesce(nationality,'') || ' ' || coalesce(current_club,'')) @@ plainto_tsquery('simple', ${q}))
               and (${position} = '' or position = ${position})
             order by created_at desc
           `
-        : await sql`select * from player_profiles where workspace_id = ${workspaceId} order by created_at desc`;
+        : await sql`select id, full_name, age, position, secondary_position, preferred_foot, nationality, city, current_club, league, status, fit_score, minutes, goals, assists, strengths, bio, case when avatar_url is not null then 'private' else null end as avatar_url, created_at, updated_at from player_profiles where workspace_id = ${workspaceId} order by created_at desc`;
       return response?.status ? response.status(200).json(rows) : json(rows);
     }
 
