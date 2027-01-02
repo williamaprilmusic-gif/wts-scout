@@ -112,6 +112,11 @@ for (const path of ['api/media.js', 'api/scout.js']) {
   const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.ok(route.includes('if (status >= 500)'), `${path} must log server failures but not expected authentication denials`);
 }
+const aiRouteSource = await readFile(new URL('../api/scout.js', import.meta.url), 'utf8');
+assert.ok(aiRouteSource.includes('MAX_AI_REPORTS_PER_HOUR = 20'), 'AI scouting must have a per-user hourly request limit');
+assert.ok(aiRouteSource.includes('wts_ai_rate_limits'), 'AI rate limits must persist across serverless instances');
+assert.ok(aiRouteSource.includes("interval '1 hour'"), 'AI rate limit windows must reset after one hour');
+assert.ok(aiRouteSource.includes("response.setHeader('Retry-After'"), 'AI rate limiting must tell clients when to retry');
 const playerRouteSource = await readFile(new URL('../api/players.js', import.meta.url), 'utf8');
 assert.ok(playerRouteSource.includes('const auth = await requireAuth(request);'), 'viewer members must be allowed to read player profiles');
 assert.ok(playerRouteSource.includes("if (!canWrite) return json({ error: 'You do not have permission to create player profiles.' }, 403);"), 'viewer members must not create player profiles');
