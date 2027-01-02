@@ -61,7 +61,7 @@ export default async function handler(request, response) {
         (workspace_id, full_name, age, position, secondary_position, preferred_foot, nationality, city, current_club, league, status, fit_score, minutes, goals, assists, strengths, bio, avatar_url)
         values
         (${workspaceId}, ${p.full_name.trim()}, ${p.age ?? null}, ${p.position ?? null}, ${p.secondary_position ?? null}, ${p.preferred_foot ?? null}, ${p.nationality ?? null}, ${p.city ?? null}, ${p.current_club ?? null}, ${p.league ?? null}, ${p.status ?? 'Emerging'}, ${p.fit_score ?? null}, ${p.minutes ?? 0}, ${p.goals ?? 0}, ${p.assists ?? 0}, ${Array.isArray(p.strengths) ? p.strengths : []}, ${p.bio ?? null}, null)
-        returning *
+        returning id, full_name, age, position, secondary_position, preferred_foot, nationality, city, current_club, league, status, fit_score, minutes, goals, assists, strengths, bio, case when avatar_url is not null then 'private' else null end as avatar_url, created_at, updated_at
       `;
       return response?.status ? response.status(201).json(row) : json(row, 201);
     }
