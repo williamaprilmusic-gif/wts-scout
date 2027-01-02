@@ -209,21 +209,45 @@ export default async function handler(request, response) {
       const existing = await sql`select id from app_users where lower(email) = ${email} limit 1`;
       if (existing.length) return send(response, 409, { error: 'An account with that email already exists.' });
 
-      const [user] = await sql`
-        insert into app_users (email, full_name, role, password_hash)
-        values (${email}, ${body.name.trim()}, ${body.role}, ${passwordHash})
-        returning id, email, full_name, role
-      `;
       const workspaceName = `${body.name.trim()}'s Scout Workspace`;
-      const [workspace] = await sql`
-        insert into workspaces (name, owner_user_id)
-        values (${workspaceName}, ${user.id}::uuid)
-        returning id, name
-      `;
-      await sql`
-        insert into workspace_members (workspace_id, user_id, role)
-        values (${workspace.id}, ${user.id}::uuid, 'owner')
-      `;
+      // Provision the user, workspace and owner membership in one PostgreSQL
+      // statement. If any insert fails, PostgreSQL rolls the whole statement back.
+      let [provisioned];
+      try {
+        [provisioned] = await sql`
+          with new_user as (
+            insert into app_users (email, full_name, role, password_hash)
+            values (${email}, ${body.name.trim()}, ${body.role}, ${passwordHash})
+            returning id, email, full_name, role
+          ),
+          new_workspace as (
+            insert into workspaces (name, owner_user_id)
+            select ${workspaceName}, id from new_user
+            returning id, name, owner_user_id
+          ),
+          new_membership as (
+            insert into workspace_members (workspace_id, user_id, role)
+            select new_workspace.id, new_user.id, 'owner'
+            from new_user cross join new_workspace
+            returning workspace_id, user_id, role
+          )
+          select new_user.id, new_user.email, new_user.full_name, new_user.role,
+                 new_workspace.id as workspace_id, new_workspace.name as workspace_name,
+                 new_membership.role as membership_role
+          from new_user
+          join new_workspace on new_workspace.owner_user_id = new_user.id
+          join new_membership on new_membership.user_id = new_user.id
+            and new_membership.workspace_id = new_workspace.id
+        `;
+      } catch (error) {
+        // Concurrent signups can pass the pre-check together; preserve the
+        // normal conflict response instead of exposing a database error.
+        if (error?.code === '23505') return send(response, 409, { error: 'An account with that email already exists.' });
+        throw error;
+      }
+      if (!provisioned) throw new Error('Account workspace could not be created.');
+      const user = { id: provisioned.id, email: provisioned.email, full_name: provisioned.full_name, role: provisioned.role };
+      const workspace = { id: provisioned.workspace_id, name: provisioned.workspace_name };
       const token = await createSession(user.id, workspace.id);
       return send(response, 201, {
         session: {
