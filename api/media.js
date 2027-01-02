@@ -39,7 +39,7 @@ export default async function handler(request, response) {
     if (request.method === 'GET') {
       const url = new URL(request.url, 'http://localhost');
       const playerId = url.searchParams.get('playerId');
-      if (!playerId || !/^[0-9a-fA-F-]{36}$/.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
+      if (!playerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
       const [player] = await sql`select avatar_url from player_profiles where id = ${playerId}::uuid and workspace_id = ${workspaceId} limit 1`;
       if (!player) return json({ error: 'Player not found.' }, 404);
       if (!player.avatar_url) return json({ error: 'No player photo is available.' }, 404);
@@ -67,7 +67,7 @@ export default async function handler(request, response) {
       const playerId = body?.playerId;
       const contentType = body?.contentType;
       const data = body?.data;
-      if (typeof playerId !== 'string' || !/^[0-9a-fA-F-]{36}$/.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
+      if (typeof playerId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
       if (!MIME_EXTENSIONS.has(contentType)) return json({ error: 'Only JPEG, PNG and WebP player photos are supported.' }, 400);
       if (typeof data !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)) return json({ error: 'A valid base64 image is required.' }, 400);
       if (data.length > Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 8) return json({ error: 'Player photos must be 2 MB or smaller.' }, 413);
@@ -99,7 +99,7 @@ export default async function handler(request, response) {
       assertSameOrigin(request);
       const body = await bodyOf(request);
       const playerId = body?.playerId;
-      if (typeof playerId !== 'string' || !/^[0-9a-fA-F-]{36}$/.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
+      if (typeof playerId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
       const [player] = await sql`select id, avatar_url from player_profiles where id = ${playerId}::uuid and workspace_id = ${workspaceId} limit 1`;
       if (!player) return json({ error: 'Player is not in your workspace.' }, 404);
       await sql`update player_profiles set avatar_url = null where id = ${playerId}::uuid and workspace_id = ${workspaceId}`;
