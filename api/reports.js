@@ -26,7 +26,7 @@ export default async function handler(request, response) {
       if (playerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
       const rows = playerId
         ? await sql`select id, player_id, title, content, fit_score, created_at from scouting_reports where workspace_id = ${workspaceId} and player_id = ${playerId}::uuid order by created_at desc`
-        : await sql`select * from scouting_reports where workspace_id = ${workspaceId} order by created_at desc`;
+        : await sql`select id, player_id, title, content, fit_score, created_at from scouting_reports where workspace_id = ${workspaceId} order by created_at desc`;
       return response?.status ? response.status(200).json(rows) : json(rows);
     }
 
