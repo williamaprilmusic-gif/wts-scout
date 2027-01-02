@@ -57,6 +57,8 @@ assert.ok(recoverySource.includes('expires_at > now()'), 'recovery codes must ex
 assert.ok(recoverySource.includes('attempts < 5'), 'recovery codes must have a bounded attempt count');
 assert.ok(recoverySource.includes("publicRoles = new Set(['scout', 'player', 'club', 'academy'])"), 'public signup must never grant admin');
 assert.ok(recoverySource.includes('consumed_at = now()'), 'recovery codes must be one-time use');
+assert.ok(authApi.includes('function validatedEmail(value)'), 'invalid signup and recovery email addresses must return a 400 validation error');
+assert.ok(authApi.includes("body.password.length < 8 || body.password.length > 128"), 'signup must validate password length before hashing and return 400 instead of 500');
 assert.ok(recoverySource.includes("role = 'admin'"), 'only verified recovery may promote the allowlisted account');
 const clientSource = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8');
 assert.ok(clientSource.includes('Forgot password / admin access?'), 'sign-in must expose administrator recovery');
