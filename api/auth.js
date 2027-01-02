@@ -20,6 +20,14 @@ function digest(value) {
   return createHash('sha256').update(String(value)).digest('hex');
 }
 
+function validatedEmail(value) {
+  try {
+    return normalizeEmail(value);
+  } catch {
+    throw Object.assign(new Error('A valid email address is required.'), { status: 400 });
+  }
+}
+
 async function ensureRecoveryTable(sql) {
   await sql`create table if not exists wts_admin_recovery (
     email text primary key,
@@ -173,13 +181,13 @@ export default async function handler(request, response) {
     const sql = db();
 
     if (action === 'admin-recovery-request') {
-      const email = normalizeEmail(body.email);
+      const email = validatedEmail(body.email);
       const result = await requestAdminRecovery(sql, email);
       return send(response, 200, result);
     }
 
     if (action === 'admin-recovery-complete') {
-      const email = normalizeEmail(body.email);
+      const email = validatedEmail(body.email);
       if (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code)) return send(response, 400, { error: 'Enter the six-digit verification code.' });
       if (typeof body.password !== 'string') return send(response, 400, { error: 'Password must be between 8 and 128 characters.' });
       const result = await completeAdminRecovery(sql, email, body.code, body.password, body.name);
@@ -188,11 +196,14 @@ export default async function handler(request, response) {
     }
 
     if (action === 'signup') {
-      const email = normalizeEmail(body.email);
+      const email = validatedEmail(body.email);
       if (typeof body.name !== 'string' || body.name.trim().length < 2 || body.name.trim().length > 120) {
         return send(response, 400, { error: 'Full name must be between 2 and 120 characters.' });
       }
       if (!publicRoles.has(body.role)) return send(response, 400, { error: 'Select a valid account type.' });
+      if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 128) {
+        return send(response, 400, { error: 'Password must be between 8 and 128 characters.' });
+      }
 
       const passwordHash = await hashPassword(body.password);
       const existing = await sql`select id from app_users where lower(email) = ${email} limit 1`;
@@ -223,7 +234,7 @@ export default async function handler(request, response) {
     }
 
     if (action === 'signin') {
-      const email = normalizeEmail(body.email);
+      const email = validatedEmail(body.email);
       if (typeof body.password !== 'string') return send(response, 400, { error: 'Password is required.' });
       const [user] = await sql`
         select id, email, full_name, role, password_hash
