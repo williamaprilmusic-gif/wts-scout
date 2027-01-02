@@ -22,7 +22,7 @@ jobs:
 
       - name: Check production health endpoint
         env:
-          WTS_PRODUCTION_URL: https://wts-scout-william-april.vercel.app
+          WTS_PRODUCTION_URL: https://wts-scout.vercel.app
         run: |
           set -euo pipefail
 
@@ -51,10 +51,14 @@ jobs:
             .services.database.configured == true and
             .services.database.healthy == true and
             .services.database.schemaReady == true and
+            .services.database.verified == true and
             .services.blob.configured == true and
-            .services.blob.healthy == true and
+            .services.blob.verified == false and
+            .services.blob.health == "not_probed" and
             .services.ai.configured == true and
-            .services.ai.healthy == true
+            .services.ai.verified == false and
+            .services.ai.health == "not_probed" and
+            .fullyVerified == false
           ' "$response_file" >/dev/null
 
-          echo "WTS Scout production smoke test passed."
+          echo "WTS Scout production smoke test passed; Blob and AI remain explicitly unverified."
