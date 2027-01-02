@@ -3,7 +3,14 @@ import { requireAuth, assertSameOrigin } from './_lib/auth.js';
 
 async function bodyOf(request) {
   if (request.body && typeof request.body === 'object') return request.body;
-  return request.json();
+  try {
+    return await request.json();
+  } catch (error) {
+    if (error?.name === 'SyntaxError') {
+      throw Object.assign(new Error('A valid JSON body is required.'), { status: 400 });
+    }
+    throw error;
+  }
 }
 
 export default async function handler(request, response) {
