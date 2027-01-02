@@ -147,6 +147,10 @@ for (const value of ['123e4567e89b12d3a456426614174000', 'zzzzzzzz-zzzz-zzzz-zzz
 for (const path of ['api/scout.js', 'api/reports.js', 'api/media.js', 'api/watchlist.js', 'api/notes.js']) {
   const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.ok(route.includes('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+  assert.ok(!route.includes('/^[0-9a-fA-F-]{36}$/'), `${path} must not accept arbitrary 36-character identifiers`);
+}
+
+console.log('WTS Scout auth, workspace isolation and administrator recovery checks passed.');
 ), `${path} must validate canonical UUID structure`);
   assert.ok(!route.includes('/^[0-9a-fA-F-]{36}$/'), `${path} must not accept arbitrary 36-character identifiers`);
 }
