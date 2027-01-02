@@ -307,12 +307,12 @@ export async function saveReport(_userId, playerId, report) {
       player_id: playerId,
       title: report.title,
       content: report.content,
-      fit_score: report.fitScore || null,
+      fit_score: report.fitScore ?? null,
       created_at: new Date().toISOString(),
     }, ...reports]);
     return;
   }
-  await api('/api/reports', { method: 'POST', body: JSON.stringify({ playerId, title: report.title, content: report.content, fitScore: report.fitScore || null }) });
+  await api('/api/reports', { method: 'POST', body: JSON.stringify({ playerId, title: report.title, content: report.content, fitScore: report.fitScore ?? null }) });
 }
 
 export async function loadWorkspaces() {
