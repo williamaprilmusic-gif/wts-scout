@@ -79,7 +79,13 @@ export default async function handler(request, response) {
 
       const pathname = `players/${workspaceId}/${playerId}/avatar-${randomUUID()}.${MIME_EXTENSIONS.get(contentType)}`;
       const blob = await put(pathname, bytes, { access: 'private', contentType, addRandomSuffix: false });
-      await sql`update player_profiles set avatar_url = ${blob.pathname} where id = ${playerId}::uuid and workspace_id = ${workspaceId}`;
+      try {
+        await sql`update player_profiles set avatar_url = ${blob.pathname} where id = ${playerId}::uuid and workspace_id = ${workspaceId}`;
+      } catch (error) {
+        try { await del(blob.pathname, { access: 'private' }); }
+        catch (cleanupError) { console.error('Could not clean up an uncommitted player photo from Blob storage.', cleanupError); }
+        throw error;
+      }
       if (player.avatar_url && player.avatar_url !== blob.pathname) {
         try { await del(player.avatar_url, { access: 'private' }); }
         catch (error) { console.warn('Could not remove replaced player photo from Blob storage.', error); }
@@ -97,7 +103,10 @@ export default async function handler(request, response) {
       const [player] = await sql`select id, avatar_url from player_profiles where id = ${playerId}::uuid and workspace_id = ${workspaceId} limit 1`;
       if (!player) return json({ error: 'Player is not in your workspace.' }, 404);
       await sql`update player_profiles set avatar_url = null where id = ${playerId}::uuid and workspace_id = ${workspaceId}`;
-      if (player.avatar_url) await del(player.avatar_url, { access: 'private' });
+      if (player.avatar_url) {
+        try { await del(player.avatar_url, { access: 'private' }); }
+        catch (error) { console.warn('Player photo reference was cleared, but Blob cleanup failed.', error); }
+      }
       return response?.status ? response.status(200).json({ ok: true }) : json({ ok: true });
     }
 
