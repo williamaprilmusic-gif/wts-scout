@@ -110,6 +110,7 @@ for (const path of ['api/media.js', 'api/scout.js']) {
 const playerRouteSource = await readFile(new URL('../api/players.js', import.meta.url), 'utf8');
 assert.ok(playerRouteSource.includes('const auth = await requireAuth(request);'), 'viewer members must be allowed to read player profiles');
 assert.ok(playerRouteSource.includes("if (!canWrite) return json({ error: 'You do not have permission to create player profiles.' }, 403);"), 'viewer members must not create player profiles');
+assert.ok(playerRouteSource.includes('${p.bio ?? null}, null)'), 'player creation must not accept arbitrary avatar URLs; photos must use the authenticated private media endpoint');
 const mediaRouteSource = await readFile(new URL('../api/media.js', import.meta.url), 'utf8');
 assert.ok(mediaRouteSource.includes('const auth = await requireAuth(request);'), 'viewer members must be allowed to read player photos');
 assert.ok(mediaRouteSource.includes("if (!canWrite) return json({ error: 'You do not have permission to upload player photos.' }, 403);"), 'viewer members must not upload player photos');
