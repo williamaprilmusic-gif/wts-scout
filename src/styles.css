@@ -48,3 +48,11 @@
   color: #fda29b;
   font-size: 12px;
 }
+
+/* WTS Scout branded installable app */
+.brand-logo{width:43px;height:43px;flex:0 0 43px;object-fit:contain;border-radius:12px;filter:drop-shadow(0 4px 10px rgba(27,143,255,.16))}
+.auth-brand .brand-logo{width:52px;height:52px;flex-basis:52px}
+.install-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(231,185,79,.42);background:linear-gradient(135deg,#f5d77d,#d69a31);color:#10130e;border-radius:10px;padding:9px 13px;font-size:11px;font-weight:900;white-space:nowrap;box-shadow:0 5px 18px rgba(214,154,49,.13);cursor:pointer;transition:transform .16s ease,filter .16s ease}
+.install-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.auth-brand .install-btn{margin-left:auto}
+@media (max-width:520px){.install-btn{padding:8px 10px;font-size:10px}.install-btn span{display:inline}.auth-brand .install-btn{padding:8px 9px}}
