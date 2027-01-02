@@ -206,6 +206,7 @@ function Shortlist({ players, onSelect, onShortlist }) { return <section classNa
 function CRM({ players, watchlist, onSelect }) { const stages = ['watching', 'shortlisted']; return <section className="content"><div className="page-heading"><div><div className="eyebrow">SCOUTING CRM</div><h1>Recruitment pipeline</h1><p>Organise observation, follow-up and movement through your scouting process.</p></div></div><div className="crm-grid">{stages.map(stage => { const stagePlayers = players.filter(p => stage === 'watching' ? !watchlist.includes(p.id) : stage === 'shortlisted' ? watchlist.includes(p.id) : false).slice(0, 5); return <div className="crm-column" key={stage}><div className="crm-header"><span>{stage}</span><strong>{stagePlayers.length}</strong></div>{stagePlayers.map(player => <button className="crm-card" key={player.id} onClick={() => onSelect(player)}><div className="result-avatar">{initials(player.full_name)}</div><div><strong>{player.full_name}</strong><span>{player.position} · {player.current_club || 'Independent'}</span></div><ChevronRight size={15}/></button>)}{!stagePlayers.length && <div className="empty-column">No players</div>}</div>; })}</div></section>; }
 function Reports({ players, onSelect, openReport }) {
   const [reports, setReports] = useState([]);
+  const [selectedReport, setSelectedReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -220,9 +221,25 @@ function Reports({ players, onSelect, openReport }) {
     <div className="page-heading"><div><div className="eyebrow">SCOUTING OUTPUT</div><h1>Reports</h1><p>Saved AI scouting reports generated from player profiles and recruitment briefs.</p></div><button className="btn btn-primary" disabled={!players.length} onClick={() => players[0] && openReport(players[0])}><Sparkles size={16}/> Generate AI report</button></div>
     {loading ? <div className="empty-inline">Loading saved reports…</div> : error ? <div className="warning-box"><X size={16}/><span>{error}</span></div> : reports.length ? <div className="report-list">{reports.map(report => {
       const player = playersById.get(report.player_id);
-      return <div className="report-row" key={report.id}><div className="result-avatar">{initials(player?.full_name || 'WTS Scout')}</div><div className="report-row-main"><strong>{report.title || 'Scouting report'}</strong><span>{player ? `${player.full_name} · ${player.position || 'Position not set'}` : 'Player profile unavailable'}</span></div><div className="report-status">{report.fit_score == null ? 'Fit not scored' : `${report.fit_score}% fit`}</div>{player ? <button className="icon-btn" aria-label={`Open player profile for ${player.full_name}`} onClick={() => onSelect(player)}><ArrowUpRight size={16}/></button> : <span className="report-status">Unavailable</span>}</div>;
+      return <div className="report-row" key={report.id}><div className="result-avatar">{initials(player?.full_name || 'WTS Scout')}</div><div className="report-row-main"><strong>{report.title || 'Scouting report'}</strong><span>{player ? `${player.full_name} · ${player.position || 'Position not set'}` : 'Player profile unavailable'}</span></div><div className="report-status">{report.fit_score == null ? 'Fit not scored' : `${report.fit_score}% fit`}</div>{player ? <button className="icon-btn" aria-label={`View saved report ${report.title || "for " + (player?.full_name || "player")}`} onClick={() => setSelectedReport(report)}><ArrowUpRight size={16}/></button> : <span className="report-status">Unavailable</span>}</div>;
     })}</div> : <EmptyState title="No saved reports yet" description={players.length ? "Generate a report from a player's profile, then save it here." : "Add a player profile before generating your first report."}/>}
+    {selectedReport && <Modal title={selectedReport.title || 'Saved scouting report'} wide onClose={() => setSelectedReport(null)}><SavedReportDetails report={selectedReport} player={playersById.get(selectedReport.player_id)}/></Modal>}
   </section>;
+}
+function SavedReportDetails({ report, player }) {
+  const content = report.content && typeof report.content === 'object' ? report.content : {};
+  const fitScore = content.fitScore ?? report.fit_score;
+  return <div className="report-output">
+    {player && <div className="card-kicker">{player.full_name} · {player.position || 'Position not set'}</div>}
+    <div className="report-score"><span>Internal screening fit</span><strong>{fitScore == null ? '—' : `${fitScore}%`}</strong></div>
+    <section><div className="card-kicker">SUMMARY</div><p>{content.summary || 'No summary was saved.'}</p></section>
+    <ReportList title="Strengths" items={content.strengths}/>
+    <ReportList title="Development areas" items={content.developmentAreas}/>
+    <section><div className="card-kicker">TACTICAL FIT</div><p>{content.tacticalFit || 'No tactical fit assessment was saved.'}</p></section>
+    <ReportList title="Evidence to verify" items={content.evidenceToVerify}/>
+    <section><div className="card-kicker">NEXT OBSERVATION</div><p>{content.nextObservation || 'No next observation was saved.'}</p></section>
+    <div className="report-status">Saved {report.created_at ? new Date(report.created_at).toLocaleString() : 'in this workspace'}</div>
+  </div>;
 }
 function OrganisationPage({ kind }) {
   return <section className="content">
