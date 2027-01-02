@@ -129,7 +129,7 @@ function App() {
     try { await toggleWatchlist(session?.user?.id, player.id, active); showToast(active ? 'Removed from shortlist.' : 'Added to shortlist.'); }
     catch (error) { setWatchlist(ids => active ? [...ids, player.id] : ids.filter(id => id !== player.id)); showToast(error.message || 'Could not update shortlist.'); }
   }
-  async function handleSaveNote(playerId, note, stage) { try { await createScoutingNote(session?.user?.id, playerId, note, stage); showToast('Scout note saved.'); } catch (error) { showToast(error.message || 'Could not save note.'); } }
+  async function handleSaveNote(playerId, note, stage) { try { await createScoutingNote(session?.user?.id, playerId, note, stage); showToast('Scout note saved.'); return true; } catch (error) { showToast(error.message || 'Could not save note.'); return false; } }
   if (!ready) return <div className="loading-screen"><div className="loading-mark">WTS</div><div>Connecting to WTS Scout…</div></div>;
   if (wtsConfigured && !session) return <AuthScreen mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} busy={busy} toast={toast} onInstall={handleInstall} showInstall={!isInstalled} />;
 
@@ -156,8 +156,8 @@ function App() {
     </main>
     {selected && <PlayerDrawer player={selected} userId={session?.user?.id || null} shortlisted={watchlist.includes(selected.id)} onClose={() => setSelected(null)} onShortlist={() => handleShortlist(selected)} onPhotoUploaded={avatarUrl => { const updated = { ...selected, avatar_url: avatarUrl }; setSelected(updated); setPlayers(rows => rows.map(row => row.id === updated.id ? updated : row)); showToast('Player photo updated.'); }} openReport={() => setModal({ type: 'report', player: selected })} openNote={() => setModal({ type: 'note', player: selected })}/>} 
     {modal?.type === 'player' && <Modal title="Create player profile" onClose={() => setModal(null)}><PlayerForm onSubmit={handleAddPlayer} busy={busy}/></Modal>}
-    {modal?.type === 'report' && <Modal title={`AI scouting report · ${modal.player.full_name}`} wide onClose={() => setModal(null)}><ReportBuilder player={modal.player} onSave={async report => { await saveReport(session?.user?.id, modal.player.id, report); showToast('Report saved to your scouting workspace.'); }}/></Modal>}
-    {modal?.type === 'note' && <Modal title={`Scout note · ${modal.player.full_name}`} onClose={() => setModal(null)}><NoteForm onSubmit={async (note, stage) => { await handleSaveNote(modal.player.id, note, stage); setModal(null); }}/></Modal>}
+    {modal?.type === 'report' && <Modal title={`AI scouting report · ${modal.player.full_name}`} wide onClose={() => setModal(null)}><ReportBuilder player={modal.player} onSave={async report => { try { await saveReport(session?.user?.id, modal.player.id, report); showToast('Report saved to your scouting workspace.'); } catch (error) { showToast(error.message || 'Could not save scouting report.'); } }}/></Modal>}
+    {modal?.type === 'note' && <Modal title={`Scout note · ${modal.player.full_name}`} onClose={() => setModal(null)}><NoteForm onSubmit={async (note, stage) => { const saved = await handleSaveNote(modal.player.id, note, stage); if (saved) setModal(null); }}/></Modal>}
         {modal?.type === 'brief' && <Modal title="New recruitment brief" onClose={() => setModal(null)}><BriefForm onSubmit={brief => { setQuery(brief); setPage('discover'); setModal(null); showToast('Brief applied to your discovery search.'); }}/></Modal>}
   </div>;
 }
