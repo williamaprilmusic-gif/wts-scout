@@ -64,12 +64,15 @@ export default async function handler(request, response) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return response.status(400).json({ error: 'A valid JSON object is required.' });
     }
-    if (!body?.player?.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.player.id)) {
+    if (!body.player || typeof body.player !== 'object' || Array.isArray(body.player) || typeof body.player.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.player.id)) {
       return response.status(400).json({ error: 'A valid saved player profile is required.' });
     }
 
-    const brief = typeof body.brief === 'string'
-      ? body.brief.trim().slice(0, MAX_BRIEF_LENGTH)
+    if (body.brief !== undefined && (typeof body.brief !== 'string' || body.brief.length > MAX_BRIEF_LENGTH)) {
+      return response.status(400).json({ error: `brief must be a string no longer than ${MAX_BRIEF_LENGTH} characters.` });
+    }
+    const brief = typeof body.brief === 'string' && body.brief.trim()
+      ? body.brief.trim()
       : 'General professional scouting assessment.';
 
     const sql = db();
