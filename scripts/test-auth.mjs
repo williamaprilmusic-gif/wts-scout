@@ -71,8 +71,8 @@ assert.ok(playersSource.includes("new URL(request.url, 'http://localhost')"), 'p
 const relativeRequestUrl = new URL('/api/players?position=CM', 'http://localhost');
 assert.equal(relativeRequestUrl.searchParams.get('position'), 'CM', 'relative request URL query parameters must remain readable');
 const playersPrivacySource = await readFile(new URL('../api/players.js', import.meta.url), 'utf8');
-assert.doesNotMatch(playersPrivacySource, /select\\s+\\*\\s+from\\s+player_profiles/i, 'player API must not expose internal storage fields through SELECT *');
-assert.doesNotMatch(playersPrivacySource, /returning\s+\*//i, 'player creation must not return internal database columns');
+assert.doesNotMatch(playersPrivacySource, /select\s+\*\s+from\s+player_profiles/i, 'player API must not expose internal storage fields through SELECT *');
+assert.doesNotMatch(playersPrivacySource, /returning\\s+\\*/i, 'player creation must not return internal database columns');
 assert.match(playersPrivacySource, /case when avatar_url is not null then 'private' else null end as avatar_url/, 'player API must expose only a photo-presence marker, never the private Blob pathname');
 const reportsSource = await readFile(new URL('../api/reports.js', import.meta.url), 'utf8');
 const notesSource = await readFile(new URL('../api/notes.js', import.meta.url), 'utf8');
@@ -162,11 +162,11 @@ for (const [path, fields] of [
 ]) {
   const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.doesNotMatch(route, /select\s+\*\s+from\s+scouting_(?:reports|notes)/i, `${path} must not expose internal workspace columns via SELECT * `);
-  assert.doesNotMatch(route, /returning\s+\*//i, `${path} must not return every database column after inserts`);
+  assert.doesNotMatch(route, /returning\\s+\\*/i, `${path} must not return every database column after inserts`);
   assert.ok(route.includes(fields), `${path} must return only the public scouting fields`);
 }
 const watchlistPrivacySource = await readFile(new URL('../api/watchlist.js', import.meta.url), 'utf8');
-assert.doesNotMatch(watchlistPrivacySource, /returning\s+\*//i, 'watchlist mutations must not return internal workspace columns');
+assert.doesNotMatch(watchlistPrivacySource, /returning\\s+\\*/i, 'watchlist mutations must not return internal workspace columns');
 assert.ok(watchlistPrivacySource.includes('returning player_id'), 'watchlist mutations should return only the player identifier');
 
 const playerValidationSource = await readFile(new URL('../api/players.js', import.meta.url), 'utf8');
