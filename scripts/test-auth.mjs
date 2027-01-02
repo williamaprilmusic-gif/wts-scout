@@ -59,6 +59,9 @@ assert.ok(recoverySource.includes("publicRoles = new Set(['scout', 'player', 'cl
 assert.ok(recoverySource.includes('consumed_at = now()'), 'recovery codes must be one-time use');
 assert.ok(authApi.includes('function validatedEmail(value)'), 'invalid signup and recovery email addresses must return a 400 validation error');
 assert.ok(authApi.includes("body.password.length < 8 || body.password.length > 128"), 'signup must validate password length before hashing and return 400 instead of 500');
+assert.ok(authApi.includes('with new_user as ('), 'signup must create user, workspace and owner membership in one atomic SQL statement');
+assert.ok(authApi.includes('new_membership as ('), 'signup must not leave a user without its owner workspace membership if provisioning fails');
+assert.ok(authApi.includes("error?.code === '23505'"), 'concurrent duplicate signups must return 409 instead of 500');
 assert.ok(recoverySource.includes("role = 'admin'"), 'only verified recovery may promote the allowlisted account');
 const clientSource = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8');
 assert.ok(clientSource.includes('Forgot password / admin access?'), 'sign-in must expose administrator recovery');
