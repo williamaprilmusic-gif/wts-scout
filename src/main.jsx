@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowUpRight, Bookmark, Building2, CheckCircle2, ChevronDown, ChevronRight, FileText, GraduationCap, LayoutDashboard, LogIn, LogOut, Menu, Plus, Radar, Search, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
+import { Activity, ArrowUpRight, Bookmark, Building2, CheckCircle2, ChevronDown, ChevronRight, Download, FileText, GraduationCap, LayoutDashboard, LogIn, LogOut, Menu, Plus, Radar, Search, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
 import './styles.css';
 import { createPlayer, createScoutingNote, generateScoutingReport, getSession, loadNotes, loadPlayers, loadWatchlist, saveReport, signIn, signOut, signUp, requestAdminRecovery, completeAdminRecovery, uploadPlayerPhoto, wtsConfigured, subscribeToAuth, toggleWatchlist, loadWorkspaces, switchWorkspace } from './wts-api.js';
 
@@ -32,6 +32,19 @@ function App() {
   const [authMode, setAuthMode] = useState('signin');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+
+  useEffect(() => {
+    const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    setIsInstalled(Boolean(standalone));
+    const onBeforeInstall = event => { event.preventDefault(); setInstallPrompt(event); };
+    const onInstalled = () => { setInstallPrompt(null); setIsInstalled(true); showToast('WTS Scout installed successfully.'); };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.removeEventListener('appinstalled', onInstalled); };
+  }, []);
 
   useEffect(() => {
     if (!wtsConfigured) {
@@ -55,6 +68,19 @@ function App() {
   }, [session]);
 
   function showToast(message) { setToast(message); window.setTimeout(() => setToast(''), 3500); }
+  async function handleInstall() {
+    if (installPrompt) {
+      try {
+        await installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        if (choice?.outcome === 'accepted') setIsInstalled(true);
+      } catch { showToast('Installation could not start. Use your browser menu to install WTS Scout.'); }
+      finally { setInstallPrompt(null); }
+      return;
+    }
+    const ios = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    showToast(ios ? 'To install: tap Share, then Add to Home Screen.' : 'Open your browser menu and choose Install app or Add to Home screen.');
+  }
   async function handleWorkspaceChange(event) {
     const workspaceId = event.target.value;
     if (!workspaceId || workspaceId === session?.workspace?.id) return;
@@ -105,20 +131,20 @@ function App() {
   }
   async function handleSaveNote(playerId, note, stage) { try { await createScoutingNote(session?.user?.id, playerId, note, stage); showToast('Scout note saved.'); } catch (error) { showToast(error.message || 'Could not save note.'); } }
   if (!ready) return <div className="loading-screen"><div className="loading-mark">WTS</div><div>Connecting to WTS Scout…</div></div>;
-  if (wtsConfigured && !session) return <AuthScreen mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} busy={busy} toast={toast} />;
+  if (wtsConfigured && !session) return <AuthScreen mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} busy={busy} toast={toast} onInstall={handleInstall} showInstall={!isInstalled} />;
 
   const filtered = players.filter(player => { const haystack = `${player.full_name || ''} ${player.position || ''} ${player.nationality || ''} ${player.current_club || ''} ${player.city || ''}`.toLowerCase(); return haystack.includes(query.toLowerCase()) && (position === 'All positions' || player.position === position); });
   const navigate = key => { setPage(key); setMobileOpen(false); };
   return <div className="app-shell">
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
     <aside className={mobileOpen ? 'sidebar mobile-open' : 'sidebar'}>
-      <div className="brand"><div className="brand-mark">WTS</div><div><div className="brand-name">WTS Scout</div><div className="brand-sub">Talent intelligence</div></div><button className="icon-btn mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
+      <div className="brand"><img className="brand-logo" src="/wts-scout-icon.svg" alt="WTS Scout crest"/><div><div className="brand-name">WTS Scout</div><div className="brand-sub">Talent intelligence</div></div><button className="icon-btn mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
       <div className="workspace"><div className="workspace-dot"/><div className="workspace-switcher"><div className="workspace-label">ACTIVE WORKSPACE</div><select aria-label="Active workspace" className="workspace-select" value={session?.workspace?.id || ''} onChange={handleWorkspaceChange} disabled={busy || workspaces.length < 2}><option value={session?.workspace?.id || ''}>{session?.workspace?.name || 'Scout Workspace'}</option>{workspaces.filter(item => item.id !== session?.workspace?.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div><ChevronDown size={15}/></div>
       <nav className="nav">{nav.map(item => { const Icon = item.icon; return <button key={item.key} className={page === item.key ? 'nav-item active' : 'nav-item'} onClick={() => navigate(item.key)}><Icon size={18}/><span>{item.label}</span>{item.key === 'shortlist' && <span className="nav-count">{watchlist.length}</span>}</button>; })}</nav>
       <div className="sidebar-footer"><div className="footer-row"><ShieldCheck size={16}/><span>{wtsConfigured ? 'Secure workspace' : 'Demo workspace'}</span></div><div className="profile-mini"><div className="avatar avatar-w">{initials(session?.user?.user_metadata?.full_name || 'William April')}</div><div><div className="profile-name">{session?.user?.user_metadata?.full_name || 'William April'}</div><div className="profile-role">Scout workspace</div></div><ChevronRight size={15}/></div>{wtsConfigured && <button className="logout-btn" onClick={() => signOut()}><LogOut size={14}/> Sign out</button>}</div>
     </aside>
     <main className="main">
-      <header className="topbar"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="top-search"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search players, clubs, positions…"/><span className="shortcut">⌘ K</span></div><div className="top-actions"><div className="top-divider"/><div className="avatar avatar-w">{initials(session?.user?.user_metadata?.full_name || 'William April')}</div></div></header>
+      <header className="topbar"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="top-search"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search players, clubs, positions…"/><span className="shortcut">⌘ K</span></div><div className="top-actions">{!isInstalled && <button className="install-btn" onClick={handleInstall}><Download size={15}/><span>Install app</span></button>}<div className="top-divider"/><div className="avatar avatar-w">{initials(session?.user?.user_metadata?.full_name || 'William April')}</div></div></header>
       {page === 'dashboard' && <Dashboard players={filtered} watchlist={watchlist} navigate={navigate} onSelect={setSelected} onShortlist={handleShortlist}/>} 
       {page === 'discover' && <Discover players={filtered} query={query} setQuery={setQuery} position={position} setPosition={setPosition} onSelect={setSelected} watchlist={watchlist} onShortlist={handleShortlist} openBrief={() => setModal({ type: 'brief' })}/>} 
       {page === 'players' && <Players players={players} watchlist={watchlist} onSelect={setSelected} onShortlist={handleShortlist} addPlayer={() => setModal({ type: 'player' })}/>} 
@@ -136,11 +162,11 @@ function App() {
   </div>;
 }
 
-function AuthScreen({ mode, setMode, onSubmit, busy, toast }) {
+function AuthScreen({ mode, setMode, onSubmit, busy, toast, onInstall, showInstall }) {
   const title = mode === 'signin' ? 'Welcome back.' : mode === 'signup' ? 'Build your scouting identity.' : 'Recover administrator access.';
   const description = mode === 'signin' ? 'Sign in to your scouting workspace.' : mode === 'signup' ? 'Create a player, scout, club or academy account.' : 'Verify the administrator email address and set a new password.';
   return <div className="auth-shell">{toast && <div className="toast" role="alert"><X size={16}/>{toast}</div>}<div className="auth-card">
-    <div className="auth-brand"><div className="brand-mark">WTS</div><div><strong>WTS Scout</strong><span>Talent intelligence platform</span></div></div>
+    <div className="auth-brand"><img className="brand-logo" src="/wts-scout-icon.svg" alt="WTS Scout crest"/><div><strong>WTS Scout</strong><span>Talent intelligence platform</span></div>{showInstall && <button className="install-btn" onClick={onInstall}><Download size={14}/><span>Install</span></button>}</div>
     <div className="eyebrow"><span className="eyebrow-dot"/> SCOUT ACCESS</div>
     <h1>{title}</h1><p>{description}</p>
     <AuthForm key={mode} mode={mode} onSubmit={onSubmit} busy={busy}/>
