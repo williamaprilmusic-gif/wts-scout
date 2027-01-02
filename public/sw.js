@@ -1,5 +1,5 @@
 const CACHE_NAME = 'wts-scout-shell-v1';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/wts-scout-icon.svg'];
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/wts-scout-approved-logo.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
