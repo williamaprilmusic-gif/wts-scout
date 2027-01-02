@@ -25,7 +25,7 @@ export default async function handler(request, response) {
       const playerId = url.searchParams.get('playerId');
       if (playerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId)) return json({ error: 'A valid playerId is required.' }, 400);
       const rows = playerId
-        ? await sql`select * from scouting_reports where workspace_id = ${workspaceId} and player_id = ${playerId}::uuid order by created_at desc`
+        ? await sql`select id, player_id, title, content, fit_score, created_at from scouting_reports where workspace_id = ${workspaceId} and player_id = ${playerId}::uuid order by created_at desc`
         : await sql`select * from scouting_reports where workspace_id = ${workspaceId} order by created_at desc`;
       return response?.status ? response.status(200).json(rows) : json(rows);
     }
@@ -48,7 +48,7 @@ export default async function handler(request, response) {
       const [row] = await sql`
         insert into scouting_reports (workspace_id, player_id, title, content, fit_score)
         values (${workspaceId}, ${playerId}::uuid, ${report.title}, ${JSON.stringify(report.content ?? report)}::jsonb, ${fitScore})
-        returning *
+        returning id, player_id, title, content, fit_score, created_at
       `;
       return response?.status ? response.status(201).json(row) : json(row, 201);
     }
