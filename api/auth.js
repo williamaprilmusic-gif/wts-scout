@@ -20,6 +20,52 @@ function digest(value) {
   return createHash('sha256').update(String(value)).digest('hex');
 }
 
+let rateLimitTableReady;
+
+function requestIp(request) {
+  const candidate = request?.ip || request?.headers?.['x-real-ip'] || request?.headers?.get?.('x-real-ip');
+  const ip = typeof candidate === 'string' ? candidate.trim().slice(0, 80) : '';
+  return ip || 'unknown';
+}
+
+async function enforceAuthRateLimit(sql, request, action, email) {
+  rateLimitTableReady ||= sql`create table if not exists wts_auth_rate_limits (
+    bucket text primary key,
+    window_started_at timestamptz not null,
+    request_count integer not null,
+    updated_at timestamptz not null default now()
+  )`;
+  await rateLimitTableReady;
+  const policies = {
+    signin: { limit: 10, window: 15 },
+    signup: { limit: 5, window: 60 },
+    'admin-recovery-request': { limit: 3, window: 60 },
+    'admin-recovery-complete': { limit: 5, window: 15 },
+  };
+  const policy = policies[action];
+  if (!policy) return;
+  const bucket = digest(`${action}:${requestIp(request)}:${email}`);
+  const [row] = await sql`
+    insert into wts_auth_rate_limits (bucket, window_started_at, request_count, updated_at)
+    values (${bucket}, now(), 1, now())
+    on conflict (bucket) do update set
+      window_started_at = case
+        when wts_auth_rate_limits.window_started_at <= now() - (${policy.window} * interval '1 minute') then now()
+        else wts_auth_rate_limits.window_started_at end,
+      request_count = case
+        when wts_auth_rate_limits.window_started_at <= now() - (${policy.window} * interval '1 minute') then 1
+        else wts_auth_rate_limits.request_count + 1 end,
+      updated_at = now()
+    returning request_count
+  `;
+  if (row.request_count > policy.limit) {
+    throw Object.assign(new Error('Too many attempts. Please wait before trying again.'), {
+      status: 429,
+      retryAfter: policy.window * 60,
+    });
+  }
+}
+
 function validatedEmail(value) {
   try {
     return normalizeEmail(value);
@@ -180,6 +226,11 @@ export default async function handler(request, response) {
     const action = String(body?.action || '').toLowerCase();
     const sql = db();
 
+    if (['signin', 'signup', 'admin-recovery-request', 'admin-recovery-complete'].includes(action)) {
+      const rateEmail = validatedEmail(body.email);
+      await enforceAuthRateLimit(sql, request, action, rateEmail);
+    }
+
     if (action === 'admin-recovery-request') {
       const email = validatedEmail(body.email);
       const result = await requestAdminRecovery(sql, email);
@@ -295,7 +346,10 @@ export default async function handler(request, response) {
     return send(response, 400, { error: 'Supported actions are signup, signin, signout and administrator recovery.' });
   } catch (error) {
     const status = authErrorStatus(error);
-    if (status >= 400 && status < 600 && status !== 500) return send(response, status, { error: error instanceof Error ? error.message : 'Authentication failed.' });
+    if (status >= 400 && status < 600 && status !== 500) {
+      if (status === 429 && error?.retryAfter) response?.setHeader?.('Retry-After', String(error.retryAfter));
+      return send(response, status, { error: error instanceof Error ? error.message : 'Authentication failed.' });
+    }
     if (response?.status) return response.status(500).json({ error: 'Authentication service error.' });
     return serverError(error);
   }
