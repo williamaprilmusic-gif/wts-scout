@@ -79,7 +79,7 @@ export default async function handler(request, response) {
     await enforceAiRateLimit(sql, auth.user.id);
 
     const system = `You are WTS Scout, an evidence-led football scouting assistant. Never invent statistics, observations or player history. Separate supplied facts from scouting interpretation. Produce concise professional recruitment intelligence. For minors, avoid sensitive personal information and do not make claims about medical, psychological, contractual or family matters unless explicitly supplied. The fitScore is an internal screening aid only, not a prediction of career outcome.`;
-    const prompt = `Create a structured scouting report. Recruitment brief: ${brief}\\n\\nPlayer data:\\n${JSON.stringify(player, null, 2)}`;
+    const prompt = `Create a structured scouting report. Recruitment brief: ${brief}\n\nPlayer data:\n${JSON.stringify(player, null, 2)}`;
 
     const ai = getScoutingAI();
     const output = scoutingReportSchema.parse(await ai.generateStructured({ prompt, system }));
