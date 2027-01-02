@@ -39,7 +39,7 @@ export default async function handler(request, response) {
     if (!player) return response.status(404).json({ error: 'Player is not in your workspace.' });
 
     const system = `You are WTS Scout, an evidence-led football scouting assistant. Never invent statistics, observations or player history. Separate supplied facts from scouting interpretation. Produce concise professional recruitment intelligence. For minors, avoid sensitive personal information and do not make claims about medical, psychological, contractual or family matters unless explicitly supplied. The fitScore is an internal screening aid only, not a prediction of career outcome.`;
-    const prompt = `Create a structured scouting report. Recruitment brief: ${brief}\\n\\nPlayer data:\\n${JSON.stringify(player, null, 2)}`;
+    const prompt = `Create a structured scouting report. Recruitment brief: ${brief}\n\nPlayer data:\n${JSON.stringify(player, null, 2)}`;
 
     const ai = getScoutingAI();
     const output = scoutingReportSchema.parse(await ai.generateStructured({ prompt, system }));
@@ -58,6 +58,7 @@ export default async function handler(request, response) {
         status === 403 ? error.message :
         status === 429 ? 'AI rate limit reached. Please try again later.' :
         status === 503 ? 'WTS Scout AI is not configured.' :
+        status === 504 ? 'The AI scouting request timed out. Please try again.' :
         'The WTS AI scouting service could not generate a report.',
     });
   }
