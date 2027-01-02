@@ -56,20 +56,29 @@ async function generateWithGateway({ prompt, system }) {
   if (gatewayToken()) headers.Authorization = `Bearer ${gatewayToken()}`;
   if (process.env.VERCEL_OIDC_TOKEN) headers['x-vercel-oidc-token'] = process.env.VERCEL_OIDC_TOKEN;
 
-  const response = await fetch(gatewayUrl(), {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      model: modelFromEnv(),
-      temperature: 0.2,
-      max_tokens: 1400,
-      response_format: { type: 'json_schema', json_schema: reportJsonSchema },
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: prompt },
-      ],
-    }),
-  });
+  let response;
+  try {
+    response = await fetch(gatewayUrl(), {
+      method: 'POST',
+      headers,
+      signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify({
+        model: modelFromEnv(),
+        temperature: 0.2,
+        max_tokens: 1400,
+        response_format: { type: 'json_schema', json_schema: reportJsonSchema },
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    });
+  } catch (error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      throw Object.assign(new Error('AI Gateway request timed out.'), { status: 504 });
+    }
+    throw Object.assign(new Error('AI Gateway request could not be completed.'), { status: 502 });
+  }
 
   if (!response.ok) {
     const details = await response.text();
