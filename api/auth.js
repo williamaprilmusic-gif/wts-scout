@@ -29,12 +29,17 @@ function requestIp(request) {
 }
 
 async function enforceAuthRateLimit(sql, request, action, email) {
-  rateLimitTableReady ||= sql`create table if not exists wts_auth_rate_limits (
-    bucket text primary key,
-    window_started_at timestamptz not null,
-    request_count integer not null,
-    updated_at timestamptz not null default now()
-  )`;
+  if (!rateLimitTableReady) {
+    rateLimitTableReady = sql`create table if not exists wts_auth_rate_limits (
+      bucket text primary key,
+      window_started_at timestamptz not null,
+      request_count integer not null,
+      updated_at timestamptz not null default now()
+    )`.catch((error) => {
+      rateLimitTableReady = null;
+      throw error;
+    });
+  }
   await rateLimitTableReady;
   const policies = {
     signin: { limit: 10, window: 15 },
