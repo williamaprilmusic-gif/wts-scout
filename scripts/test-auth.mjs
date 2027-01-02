@@ -155,3 +155,16 @@ for (const path of ['api/scout.js', 'api/reports.js', 'api/media.js', 'api/watch
 }
 
 console.log('WTS Scout auth, workspace isolation and administrator recovery checks passed.');
+
+for (const [path, fields] of [
+  ['api/reports.js', 'id, player_id, title, content, fit_score, created_at'],
+  ['api/notes.js', 'id, player_id, note, stage, created_at'],
+]) {
+  const route = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(route, /select\\s+\\*\\s+from\\s+scouting_(?:reports|notes)/i, `${path} must not expose internal workspace columns via SELECT * `);
+  assert.doesNotMatch(route, /returning\\s+\\*/i, `${path} must not return every database column after inserts`);
+  assert.ok(route.includes(fields), `${path} must return only the public scouting fields`);
+}
+const watchlistPrivacySource = await readFile(new URL('../api/watchlist.js', import.meta.url), 'utf8');
+assert.doesNotMatch(watchlistPrivacySource, /returning\\s+\\*/i, 'watchlist mutations must not return internal workspace columns');
+assert.ok(watchlistPrivacySource.includes('returning player_id'), 'watchlist mutations should return only the player identifier');
