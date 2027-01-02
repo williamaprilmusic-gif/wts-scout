@@ -293,6 +293,12 @@ export async function generateScoutingReport(player, brief) {
   return data.report ?? data;
 }
 
+export async function loadReports() {
+  if (isPreviewMode) return readPreviewStorage('reports', []);
+  const result = await api('/api/reports');
+  return Array.isArray(result) ? result : result.reports || [];
+}
+
 export async function saveReport(_userId, playerId, report) {
   if (isPreviewMode) {
     const reports = readPreviewStorage('reports', []);
