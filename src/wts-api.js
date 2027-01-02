@@ -206,12 +206,40 @@ export async function uploadPlayerPhoto(playerId, file) {
   if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Choose a JPEG, PNG or WebP image.');
   }
-  if (file.size > 2 * 1024 * 1024) throw new Error('Player photos must be 2 MB or smaller.');
+  if (file.size > 8 * 1024 * 1024) throw new Error('Choose a photo smaller than 8 MB.');
+  // Resize and encode locally before upload to reduce mobile data and Blob usage.
+  let uploadFile = file;
+  if (typeof createImageBitmap === 'function') {
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+      const maxEdge = 1200;
+      const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Photo processing is unavailable in this browser.');
+      context.drawImage(bitmap, 0, 0, width, height);
+      const compressed = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+      if (compressed && compressed.size > 0) uploadFile = compressed;
+    } catch (error) {
+      if (file.size > 2 * 1024 * 1024) {
+        throw new Error(error?.message || 'Could not optimise this photo. Try a smaller image.');
+      }
+    } finally {
+      bitmap?.close?.();
+    }
+  }
+  if (uploadFile.size > 2 * 1024 * 1024) throw new Error('This photo is still larger than 2 MB after optimisation. Choose a smaller image.');
+  const uploadType = uploadFile.type || file.type;
   const dataUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = () => reject(new Error('Could not read the selected image.'));
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(uploadFile);
   });
   if (isPreviewMode) {
     const players = getPreviewPlayers().map(player => player.id === playerId ? { ...player, avatar_url: dataUrl } : player);
@@ -222,7 +250,7 @@ export async function uploadPlayerPhoto(playerId, file) {
   if (!data) throw new Error('The selected image could not be encoded.');
   return api('/api/media', {
     method: 'POST',
-    body: JSON.stringify({ playerId, contentType: file.type, data }),
+    body: JSON.stringify({ playerId, contentType: uploadType, data }),
   });
 }
 
