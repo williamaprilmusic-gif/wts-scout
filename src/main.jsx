@@ -35,6 +35,7 @@ function App() {
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [reportsVersion, setReportsVersion] = useState(0);
+  const [notesVersion, setNotesVersion] = useState(0);
   const toastTimer = useRef(null);
 
   useEffect(() => {
@@ -141,7 +142,7 @@ function App() {
     try { await toggleWatchlist(session?.user?.id, player.id, active); showToast(active ? 'Removed from shortlist.' : 'Added to shortlist.'); }
     catch (error) { setWatchlist(ids => active ? [...ids, player.id] : ids.filter(id => id !== player.id)); showToast(error.message || 'Could not update shortlist.'); }
   }
-  async function handleSaveNote(playerId, note, stage) { try { await createScoutingNote(session?.user?.id, playerId, note, stage); showToast('Scout note saved.'); return true; } catch (error) { showToast(error.message || 'Could not save note.'); return false; } }
+  async function handleSaveNote(playerId, note, stage) { try { await createScoutingNote(session?.user?.id, playerId, note, stage); setNotesVersion(version => version + 1); showToast('Scout note saved.'); return true; } catch (error) { showToast(error.message || 'Could not save note.'); return false; } }
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     return players.filter(player => {
@@ -173,7 +174,7 @@ function App() {
       {page === 'clubs' && <OrganisationPage kind="club"/>} 
       {page === 'academy' && <OrganisationPage kind="academy"/>} 
     </main>
-    {selected && <PlayerDrawer player={selected} userId={session?.user?.id || null} shortlisted={watchlist.includes(selected.id)} onClose={() => setSelected(null)} onShortlist={() => handleShortlist(selected)} onPhotoUploaded={avatarUrl => { const updated = { ...selected, avatar_url: avatarUrl }; setSelected(updated); setPlayers(rows => rows.map(row => row.id === updated.id ? updated : row)); showToast('Player photo updated.'); }} openReport={() => setModal({ type: 'report', player: selected })} openNote={() => setModal({ type: 'note', player: selected })}/>} 
+    {selected && <PlayerDrawer player={selected} userId={session?.user?.id || null} notesVersion={notesVersion} shortlisted={watchlist.includes(selected.id)} onClose={() => setSelected(null)} onShortlist={() => handleShortlist(selected)} onPhotoUploaded={avatarUrl => { const updated = { ...selected, avatar_url: avatarUrl }; setSelected(updated); setPlayers(rows => rows.map(row => row.id === updated.id ? updated : row)); showToast('Player photo updated.'); }} openReport={() => setModal({ type: 'report', player: selected })} openNote={() => setModal({ type: 'note', player: selected })}/>} 
     {modal?.type === 'player' && <Modal title="Create player profile" onClose={() => setModal(null)}><PlayerForm onSubmit={handleAddPlayer} busy={busy}/></Modal>}
     {modal?.type === 'report' && <Modal title={`AI scouting report · ${modal.player.full_name}`} wide onClose={() => setModal(null)}><ReportBuilder player={modal.player} onSave={async report => { try { await saveReport(session?.user?.id, modal.player.id, report); setReportsVersion(version => version + 1); setModal(null); showToast('Report saved to your scouting workspace.'); } catch (error) { showToast(error.message || 'Could not save scouting report.'); } }}/></Modal>}
     {modal?.type === 'note' && <Modal title={`Scout note · ${modal.player.full_name}`} onClose={() => setModal(null)}><NoteForm onSubmit={async (note, stage) => { const saved = await handleSaveNote(modal.player.id, note, stage); if (saved) setModal(null); }}/></Modal>}
@@ -271,7 +272,7 @@ function OrganisationPage({ kind }) {
 }
 function PlayerCard({ player, onSelect, shortlisted, onShortlist }) { return <div className="player-card"><button className="player-photo" onClick={() => onSelect(player)}><span>{initials(player.full_name)}</span><b>{player.position}</b></button><div className="player-card-body"><div className="player-card-top"><button className="plain-link" onClick={() => onSelect(player)}><h3>{player.full_name}</h3></button><button className={shortlisted ? 'save-btn saved' : 'save-btn'} onClick={onShortlist} aria-label={shortlisted ? `Remove ${player.full_name} from shortlist` : `Add ${player.full_name} to shortlist`} title={shortlisted ? 'Remove from shortlist' : 'Add to shortlist'}><Bookmark size={14}/></button></div><div className="player-meta">{player.age ? `${player.age} · ` : ''}{player.current_club || 'Independent'} · {player.nationality || 'Unknown'}</div><div className="trait-row">{(player.strengths || []).slice(0, 3).map(t => <span key={t}>{t}</span>)}</div><div className="player-card-foot"><span>{player.city || 'Location not set'}</span>{player.fit_score != null ? <span className="fit">{player.fit_score}% fit</span> : <span>Not scored</span>}</div></div></div>; }
 function SearchResult({ player, shortlisted, onSelect, onShortlist }) { return <button className="search-result" onClick={() => onSelect(player)}><div className="result-avatar">{initials(player.full_name)}</div><div><div className="result-name">{player.full_name}{player.verified && <ShieldCheck size={12}/>}</div><div className="result-meta">{player.position}{player.secondary_position ? ` / ${player.secondary_position}` : ''} · {player.current_club || 'Independent'} · {player.nationality || 'Unknown'}</div><div className="result-traits">{(player.strengths || []).slice(0, 3).map(t => <em key={t}>{t}</em>)}</div></div><div className="result-score">{player.fit_score != null ? <><strong>{player.fit_score}%</strong><span>fit</span></> : <><strong>—</strong><span>Not scored</span></>}</div><span className="result-location">{player.city || '—'}</span><span className={shortlisted ? 'mini-save active' : 'mini-save'} onClick={e => { e.stopPropagation(); onShortlist(); }}><Bookmark size={14}/></span></button>; }
-function PlayerDrawer({ player, userId, shortlisted, onClose, onShortlist, onPhotoUploaded, openReport, openNote }) {
+function PlayerDrawer({ player, userId, notesVersion, shortlisted, onClose, onShortlist, onPhotoUploaded, openReport, openNote }) {
   const [tab, setTab] = useState('overview');
   const [notes, setNotes] = useState([]);
   const [notesLoading, setNotesLoading] = useState(false);
@@ -288,7 +289,7 @@ function PlayerDrawer({ player, userId, shortlisted, onClose, onShortlist, onPho
       .catch(error => { if (active) setNotesError(error.message || 'Could not load scouting notes.'); })
       .finally(() => { if (active) setNotesLoading(false); });
     return () => { active = false; };
-  }, [userId, player.id, tab]);
+  }, [userId, player.id, tab, notesVersion]);
   async function handlePhotoChange(event) {
     const file = event.target.files?.[0];
     if (!file) return;
