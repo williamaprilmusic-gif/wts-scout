@@ -72,6 +72,7 @@ const relativeRequestUrl = new URL('/api/players?position=CM', 'http://localhost
 assert.equal(relativeRequestUrl.searchParams.get('position'), 'CM', 'relative request URL query parameters must remain readable');
 const playersPrivacySource = await readFile(new URL('../api/players.js', import.meta.url), 'utf8');
 assert.doesNotMatch(playersPrivacySource, /select\\s+\\*\\s+from\\s+player_profiles/i, 'player API must not expose internal storage fields through SELECT *');
+assert.doesNotMatch(playersPrivacySource, /returning\\s+\\*/i, 'player creation must not return internal database columns');
 assert.match(playersPrivacySource, /case when avatar_url is not null then 'private' else null end as avatar_url/, 'player API must expose only a photo-presence marker, never the private Blob pathname');
 const reportsSource = await readFile(new URL('../api/reports.js', import.meta.url), 'utf8');
 const notesSource = await readFile(new URL('../api/notes.js', import.meta.url), 'utf8');
